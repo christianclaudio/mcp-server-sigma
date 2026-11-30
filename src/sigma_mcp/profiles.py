@@ -397,7 +397,7 @@ ACCESS_ADMIN_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-# Job profile ``platform_admin`` (40 tools), in catalog order.
+# Job profile ``platform_admin`` (41 tools), in catalog order.
 PLATFORM_ADMIN_TOOLS: frozenset[str] = frozenset(
     {
         "admin_get_current_user",
