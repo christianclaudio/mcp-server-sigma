@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from fastmcp import FastMCP
+from pydantic import StrictInt
 
 from sigma_mcp.middleware import AdminDomainGuardMiddleware
 from sigma_mcp.tools.common import (
@@ -2084,11 +2085,12 @@ list_plugins = sigma_list_plugins
 
 @admin_server.tool(name="list_custom_functions", annotations=ANNOTATION_READ_ONLY, tags={"admin", "read_only"})
 @sigma_tool
-async def sigma_list_custom_functions(page_token: str | None = None, page_size: int | None = None) -> str:
+async def sigma_list_custom_functions(page_token: str | None = None, page_size: StrictInt | None = None) -> str:
     """Admin: needs API credentials owned by an Admin account type user. List custom functions.
 
     Each entry has ``customFunctionId`` and ``name``. Follows nextPageToken. ``page_token`` resumes
-    from a ``nextPageToken``; ``page_size`` is 1-1000 (default 200).
+    from a ``nextPageToken``; ``page_size`` is 1-1000 (default 200). Non-integers, including bool and
+    numeric strings, are refused at input validation.
     See https://help.sigmacomputing.com/reference/list-custom-functions.
     """
     if page_size is not None and (isinstance(page_size, bool) or not 1 <= page_size <= 1000):

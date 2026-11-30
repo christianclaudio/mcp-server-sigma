@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 from sigma_mcp.client import SigmaClient
@@ -83,3 +84,38 @@ async def test_listed_read_only_in_full_and_platform_admin_only() -> None:
     assert holders == {"platform_admin"}
     readonly = {t.name for t in await create_server(profile="readonly").list_tools()}
     assert "admin_list_custom_functions" in readonly
+
+
+# ─── Over MCP: wire-level validation (CodeRabbit on #109) ─────────────────────
+
+
+@pytest.mark.parametrize("size", [True, "5", 0, 1001])
+async def test_wire_bad_page_size_is_an_error_with_no_request(size: Any) -> None:
+    c = _client()
+    get, calls = _pages({"entries": [_ENTRY_1]})
+    get_client = AsyncMock(return_value=c)
+    with patch.object(c, "get", get), patch.object(admin, "get_client", get_client):
+        async with Client(create_server(profile="full")) as mcp:
+            result = await mcp.call_tool("admin_list_custom_functions", {"page_size": size}, raise_on_error=False)
+    assert result.is_error
+    assert calls == []
+    get_client.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("args", "sent"), [({"page_size": 1}, 1), ({"page_size": 1000}, 1000), ({}, 200)])
+async def test_wire_valid_or_omitted_page_size_succeeds(args: dict[str, Any], sent: int) -> None:
+    c = _client()
+    get, calls = _pages({"entries": [_ENTRY_1]})
+    with patch.object(c, "get", get), patch.object(admin, "get_client", AsyncMock(return_value=c)):
+        async with Client(create_server(profile="full")) as mcp:
+            result = await mcp.call_tool("admin_list_custom_functions", args, raise_on_error=False)
+    assert not result.is_error
+    assert json.loads(result.content[0].text)["entries"] == [_ENTRY_1]
+    assert calls == [("/v2/customFunctions", {"pageSize": sent})]
+
+
+async def test_wire_page_size_schema_is_still_plain_optional_integer() -> None:
+    async with Client(create_server(profile="full")) as mcp:
+        tools = {t.name: t for t in await mcp.list_tools()}
+    schema = tools["admin_list_custom_functions"].input_schema["properties"]["page_size"]
+    assert schema == {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": None}
