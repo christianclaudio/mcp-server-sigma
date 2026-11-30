@@ -366,8 +366,8 @@ jobs:
             }
 
             const status = process.env.DRIFT_STATUS;
-            // Exit 1 is also an uncaught Python exception, so drift needs the script's own summary line.
-            const wrongPath = status === '1' && driftOutput.includes('❌ Drift detected');
+            // Exit 1 is also an uncaught Python exception, so wrong-path drift keys on the script's own header.
+            const wrongPath = status === '1' && driftOutput.includes('endpoint(s) in CLIENT but NOT in spec');
             const newUncovered = driftOutput.includes('❌ New uncovered endpoints');
             const wrongPathSummary = "The OpenAPI drift scan found client endpoints that are not in the Sigma Computing REST specification (possibly wrong or removed paths).";
             const newUncoveredSummary = "The OpenAPI drift scan found new spec endpoints without a tool.";

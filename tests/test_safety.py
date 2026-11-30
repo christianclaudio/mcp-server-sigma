@@ -327,7 +327,7 @@ class TestProfileFiltering:
             "modeler": 66,
             "embed": 80,
             "access_admin": 73,
-            "platform_admin": 40,
+            "platform_admin": 41,
         }
         for profile, count in expected.items():
             assert self._probe_profile(profile)["count"] == count, profile

@@ -2227,6 +2227,11 @@ class SigmaClient:
         params = _drop_none({"pageToken": page_token})
         return await self.paged_list_token("/v2/plugins", params, page_size=page_size or 200)
 
+    async def list_custom_functions(self, page_token: str | None = None, page_size: int | None = None) -> JSONValue:
+        """Every custom function (``GET /v2/customFunctions``), following ``nextPageToken``."""
+        params = _drop_none({"pageToken": page_token})
+        return await self.paged_list_token("/v2/customFunctions", params, page_size=page_size or 200)
+
     async def get_plugin(self, plugin_id: str) -> JSONValue:
         return await self.get(f"/v2/plugins/{plugin_id}")
 

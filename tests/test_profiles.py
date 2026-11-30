@@ -37,14 +37,14 @@ ANALYST = PROFILES["analyst"]
 
 # Signed-off counts (total tools, read-only tools); Nexus gates on these.
 SIGNED_OFF = {
-    "full": (338, 146),
-    "readonly": (146, 146),
+    "full": (339, 147),
+    "readonly": (147, 147),
     "analyst": (59, 38),
     "author": (59, 39),
     "modeler": (66, 34),
     "embed": (80, 33),
     "access_admin": (73, 28),
-    "platform_admin": (40, 14),
+    "platform_admin": (41, 15),
 }
 
 # Platform-setup tools moved out of access_admin. Allowed-IP tools, current user, and org
@@ -197,7 +197,7 @@ async def test_every_tool_has_explicit_read_only_hint() -> None:
     assert missing == []
     reads = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is True}
     writes = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is False}
-    assert len(reads) == 146
+    assert len(reads) == 147
     assert len(writes) == 192
 
 
@@ -290,11 +290,11 @@ def test_unknown_profile_from_env_fails_at_build(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.asyncio
 async def test_platform_admin_holds_setup_tools_access_admin_does_not() -> None:
-    """platform_admin lists exactly 40 tools; the 29 moved setup tools are gone from access_admin."""
+    """platform_admin lists exactly 41 tools; the 29 moved setup tools are gone from access_admin."""
     platform = PROFILES["platform_admin"]
     access = PROFILES["access_admin"]
     assert platform.tools is not None and access.tools is not None
-    assert len(platform.tools) == 40
+    assert len(platform.tools) == 41
     assert len(access.tools) == 73
     assert len(MOVED_TO_PLATFORM_ADMIN) == 29
     assert MOVED_TO_PLATFORM_ADMIN <= platform.tools

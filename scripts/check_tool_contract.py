@@ -24,15 +24,15 @@ REPO = Path(__file__).resolve().parent.parent
 # Expected (total tools, tools annotated readOnlyHint=True) per profile. ``full`` is exhaustive:
 # the two bulk tools are listed and refused at call time unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
 EXPECTED_PROFILE_COUNTS: dict[str, tuple[int, int]] = {
-    "full": (338, 146),
-    "readonly": (146, 146),
+    "full": (339, 147),
+    "readonly": (147, 147),
     # Job (allowlist) profiles
     "analyst": (59, 38),
     "author": (59, 39),
     "modeler": (66, 34),
     "embed": (80, 33),
     "access_admin": (73, 28),
-    "platform_admin": (40, 14),
+    "platform_admin": (41, 15),
 }
 JOB_PROFILES = ("analyst", "author", "modeler", "embed", "access_admin", "platform_admin")
 
@@ -42,13 +42,13 @@ EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
     "datasets": 54,
     "elements": 30,
     "workspace": 26,
-    "admin": 140,
+    "admin": 141,
 }
 
 # Expected annotation split on ``full``.
 EXPECTED_DEFAULT = EXPECTED_PROFILE_COUNTS["full"][0]
 EXPECTED_READONLY = EXPECTED_PROFILE_COUNTS["readonly"][0]
-EXPECTED_READ_ONLY = 146
+EXPECTED_READ_ONLY = 147
 EXPECTED_DESTRUCTIVE = 57
 EXPECTED_IDEMPOTENT = 16
 
