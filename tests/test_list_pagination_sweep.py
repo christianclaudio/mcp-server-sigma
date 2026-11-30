@@ -515,11 +515,12 @@ CURSORED: list[tuple[str, str, str, dict[str, Any], dict[str, Any], int]] = [
     ("workspace", "list_workspace_grants", "/v2/workspaces/ws-1/grants", {"workspace_id": "ws-1"}, {}, 200),
     ("admin", "list_org_workbook_agents", "/v2/workbookAgents", {}, {}, 100),
     ("admin", "list_allowed_ips", "/v3alpha/allowedIps", {}, {}, 200),
+    ("admin", "list_custom_functions", "/v2/customFunctions", {}, {}, 200),
 ]
 
 
 def _style(path: str) -> str:
-    return "token" if path in ("/v2/workbookAgents", "/v3alpha/allowedIps") else "page"
+    return "token" if path in ("/v2/workbookAgents", "/v3alpha/allowedIps", "/v2/customFunctions") else "page"
 
 
 @pytest.mark.parametrize(("module", "name", "path", "extra", "fixed", "default_size"), CURSORED)

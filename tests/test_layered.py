@@ -45,7 +45,7 @@ def _clean_gate_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 async def test_full_mounts_every_domain() -> None:
     """full mounts all five domain sub-servers under their namespace prefix."""
     tools = await create_server(profile="full").list_tools()
-    assert len(tools) == 338
+    assert len(tools) == 339
     assert {t.name.split("_", 1)[0] for t in tools} == {domain for domain, _ in DOMAIN_SERVERS}
     assert {"admin_bulk_deactivate_members", "admin_bulk_remove_team_members"} <= {t.name for t in tools}
     assert not [t.name for t in tools if t.name.startswith("sigma_")]
@@ -60,8 +60,8 @@ async def test_create_server_does_not_mutate_domain_sub_servers() -> None:
     create_server(profile="full", enable_tool_search=True)
     after = {domain: len(await sub.list_tools()) for domain, sub in DOMAIN_SERVERS}
     assert after == before
-    assert sum(after.values()) == 338
-    assert len(await create_server(profile="full").list_tools()) == 338
+    assert sum(after.values()) == 339
+    assert len(await create_server(profile="full").list_tools()) == 339
 
 
 @pytest.mark.asyncio
@@ -111,7 +111,7 @@ async def test_job_profile_stays_flat_without_discovery_meta(caplog: pytest.LogC
     author_names = {t.name for t in await author.list_tools()}
     assert len(author_names) == 59
     assert not author_names & {"search_tools", "call_tool", "search", "execute"}
-    assert len(await readonly.list_tools()) == 146
+    assert len(await readonly.list_tools()) == 147
     messages = [r.message for r in caplog.records]
     assert any("Tool Search requested with profile='author'" in m for m in messages)
     assert any("Tool Search requested with profile='readonly'" in m for m in messages)

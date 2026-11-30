@@ -130,3 +130,11 @@ def test_governance_required_contexts() -> None:
     assert "Tests (py" not in text
     for name in contexts:
         assert re.search(r"\d", name) is None, name
+
+
+def test_drift_issue_keys_wrong_path_on_the_client_header() -> None:
+    """A new-uncovered-only failure must not be titled as wrong-path drift (issue #108)."""
+    text = _ci_text()
+    key = "const wrongPath = status === '1' && driftOutput.includes('endpoint(s) in CLIENT but NOT in spec');"
+    assert key in text
+    assert "driftOutput.includes('❌ Drift detected')" not in text

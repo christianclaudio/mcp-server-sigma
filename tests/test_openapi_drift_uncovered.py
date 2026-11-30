@@ -156,3 +156,139 @@ def test_fallback_skips_both_checks_and_exits_2(
     assert drift._FALLBACK_WARNING in out
     assert "❌ Drift detected" not in out
     assert "❌ New uncovered endpoints" not in out
+
+
+# ─── Summary lines: one per failure kind (issue #108) ─────────────────────────
+
+_WRONG_CLIENT = _CLIENT + """
+    async def wrong(self):
+        return await self.get("/v2/notInSpec")
+"""
+
+_DEP_CLIENT = _CLIENT + """
+    async def dep(self):
+        return await self.get("/v2/covered", {"search": "x"})
+"""
+
+
+def _run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    client_src: str,
+    spec: dict[str, dict[str, dict[str, object]]],
+    extra: list[str],
+) -> tuple[int, str]:
+    client = _write_client(tmp_path)
+    client.write_text(client_src, encoding="utf-8")
+    baseline = tmp_path / "base.txt"
+    baseline.write_text("", encoding="utf-8")
+    monkeypatch.setattr(drift, "fetch_spec", lambda urls: (spec, False))
+    argv = ["--client-path", str(client), "--allowlist", str(tmp_path / "allow.txt"), *extra]
+    argv += ["--uncovered-baseline", str(baseline)]
+    code = drift.main(argv)
+    return code, capsys.readouterr().out
+
+
+def _spec_without_extra() -> dict[str, dict[str, dict[str, object]]]:
+    paths = dict(_SPEC["paths"])
+    paths.pop("/v2/organizations/settings/notARealSetting")
+    return {"paths": paths}
+
+
+def test_new_uncovered_only_has_no_wrong_path_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out = _run(
+        tmp_path, monkeypatch, capsys, client_src=_CLIENT, spec=_SPEC, extra=["--fail-on-new-uncovered"]
+    )
+    assert code == 1
+    assert "❌ New uncovered endpoints: 1" in out
+    assert "❌ Drift detected" not in out
+    assert "endpoint(s) in CLIENT but NOT in spec" not in out
+    assert "wrong-path" not in out.split("❌ New uncovered")[-1]
+
+
+def test_wrong_path_only_reports_header_and_drift_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out = _run(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        client_src=_WRONG_CLIENT,
+        spec=_spec_without_extra(),
+        extra=["--fail-on-new-uncovered"],
+    )
+    assert code == 1
+    assert "1 endpoint(s) in CLIENT but NOT in spec" in out
+    assert "❌ Drift detected: 1 wrong-path endpoint(s)." in out
+    assert "❌ New uncovered endpoints" not in out
+    assert "❌ Deprecated parameters" not in out
+
+
+def test_wrong_path_and_new_uncovered_report_both(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out = _run(
+        tmp_path, monkeypatch, capsys, client_src=_WRONG_CLIENT, spec=_SPEC, extra=["--fail-on-new-uncovered"]
+    )
+    assert code == 1
+    assert "endpoint(s) in CLIENT but NOT in spec" in out
+    assert "❌ Drift detected: 1 wrong-path endpoint(s)." in out
+    assert "❌ New uncovered endpoints: 1" in out
+
+
+def test_clean_scan_exits_0_with_no_failure_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out = _run(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        client_src=_CLIENT,
+        spec=_spec_without_extra(),
+        extra=["--fail-on-new-uncovered", "--strict"],
+    )
+    assert code == 0
+    assert "✅ No wrong-path drift detected." in out
+    assert "❌" not in out
+    assert "CLIENT but NOT in spec" not in out
+
+
+def test_strict_deprecated_param_only_has_its_own_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = _spec_without_extra()
+    spec["paths"]["/v2/covered"] = {"get": {"parameters": [{"name": "search", "deprecated": True}]}}
+    code, out = _run(tmp_path, monkeypatch, capsys, client_src=_DEP_CLIENT, spec=spec, extra=["--strict"])
+    assert code == 1
+    assert "❌ Deprecated parameters: 1" in out
+    assert "❌ Drift detected" not in out
+    assert "CLIENT but NOT in spec" not in out
+
+
+def test_custom_functions_is_covered_by_the_real_client(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Offline scan of the real client and baseline: GET /v2/customFunctions is covered, nothing new or stale."""
+    calls = drift.extract_client_calls(drift.CLIENT_PATH)
+    client_endpoints = drift.expand_org_settings({(c.method, c.normalized_path) for c in calls})
+    assert ("GET", "/v2/customFunctions") in client_endpoints
+    entries = drift.load_uncovered_baseline(BASELINE)
+    assert entries is not None
+    baselined = {(method, path) for method, path, _tag, _reason in entries}
+    assert ("GET", "/v2/customFunctions") not in baselined
+    allow = drift.load_allowlist(drift.ALLOWLIST_PATH)
+    paths: dict[str, dict[str, dict[str, object]]] = {}
+    for method, path in (client_endpoints - allow) | baselined:
+        spec_path = path.replace("{}", "{id}")
+        paths.setdefault(spec_path, {})[method.lower()] = {}
+    monkeypatch.setattr(drift, "fetch_spec", lambda urls: ({"paths": paths}, False))
+    assert drift.main(["--fail-on-new-uncovered"]) == 0
+    out = capsys.readouterr().out
+    assert "CLIENT but NOT in spec" not in out
+    assert "new uncovered" not in out
+    assert "Baseline entry is now covered" not in out
+    assert "❌" not in out

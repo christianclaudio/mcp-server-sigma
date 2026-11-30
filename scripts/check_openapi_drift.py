@@ -435,9 +435,12 @@ def main(argv: list[str] | None = None) -> int:
     if not drift_found:
         print("\n✅ No wrong-path drift detected.")
         return 0
-    else:
-        print(f"\n❌ Drift detected: {len(in_client_not_spec)} wrong-path endpoint(s) or deprecated parameters.")
-        return 1
+    # One summary line per failure kind, so a new-uncovered-only failure never reads as wrong-path drift.
+    if in_client_not_spec:
+        print(f"\n❌ Drift detected: {len(in_client_not_spec)} wrong-path endpoint(s).")
+    if args.strict and dep_warnings:
+        print(f"\n❌ Deprecated parameters: {dep_warnings}")
+    return 1
 
 
 if __name__ == "__main__":

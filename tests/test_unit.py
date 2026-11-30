@@ -502,7 +502,7 @@ def test_all_tools_are_annotated():
 def test_annotation_counts_match_readme():
     """Guard the counts published in README against silent drift.
 
-    The default full profile lists all 338 tools; the two bulk-destructive tools are
+    The default full profile lists all 339 tools; the two bulk-destructive tools are
     listed and refused at call time unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
     """
     import asyncio
@@ -515,11 +515,11 @@ def test_annotation_counts_match_readme():
     idempotent = sum(1 for t in tools if t.annotations.idempotent_hint)
     open_world = sum(1 for t in tools if t.annotations.open_world_hint)
 
-    assert len(tools) == 338, f"tool count changed: {len(tools)} (expected 338 in full)"
-    assert ro == 146, f"read-only count changed: {ro}"
+    assert len(tools) == 339, f"tool count changed: {len(tools)} (expected 339 in full)"
+    assert ro == 147, f"read-only count changed: {ro}"
     assert destructive == 57, f"destructive count changed: {destructive}"
     assert idempotent == 16, f"idempotent count changed: {idempotent}"
-    assert open_world == 338, f"open_world count changed: {open_world}"
+    assert open_world == 339, f"open_world count changed: {open_world}"
 
 
 def test_destructive_tools_are_not_marked_read_only():
