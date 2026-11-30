@@ -160,15 +160,21 @@ def test_fallback_skips_both_checks_and_exits_2(
 
 # ─── Summary lines: one per failure kind (issue #108) ─────────────────────────
 
-_WRONG_CLIENT = _CLIENT + """
+_WRONG_CLIENT = (
+    _CLIENT
+    + """
     async def wrong(self):
         return await self.get("/v2/notInSpec")
 """
+)
 
-_DEP_CLIENT = _CLIENT + """
+_DEP_CLIENT = (
+    _CLIENT
+    + """
     async def dep(self):
         return await self.get("/v2/covered", {"search": "x"})
 """
+)
 
 
 def _run(
@@ -200,9 +206,7 @@ def _spec_without_extra() -> dict[str, dict[str, dict[str, object]]]:
 def test_new_uncovered_only_has_no_wrong_path_lines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    code, out = _run(
-        tmp_path, monkeypatch, capsys, client_src=_CLIENT, spec=_SPEC, extra=["--fail-on-new-uncovered"]
-    )
+    code, out = _run(tmp_path, monkeypatch, capsys, client_src=_CLIENT, spec=_SPEC, extra=["--fail-on-new-uncovered"])
     assert code == 1
     assert "❌ New uncovered endpoints: 1" in out
     assert "❌ Drift detected" not in out
