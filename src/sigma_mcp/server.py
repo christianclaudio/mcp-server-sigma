@@ -29,6 +29,7 @@ import argparse
 import asyncio as asyncio
 import importlib.resources
 import importlib.util
+import inspect
 import json
 import logging
 import os
@@ -210,6 +211,35 @@ async def get_client(ctx: Any | None = None) -> SigmaClient:
     return _client
 
 
+# Largest HTTP request body, in bytes, that the streamable HTTP transport accepts. A larger
+# body is rejected with HTTP 413 before any session or tool code runs, so it must fit the largest
+# legitimate input. 16 MiB fits ``upload_dbt_artifacts`` at its 10,000,000-byte decoded cap
+# (13,333,336 base64 characters plus the JSON-RPC envelope, about 13.4 MB); the MCP SDK default
+# of 4 MiB would reject such a call with 413 before the tool ran. Change this one value if needed;
+# ``http_app(max_request_body_size=...)`` still overrides it per call. It is read at call time.
+# Applies to streamable HTTP only: the legacy SSE transport ignores it and keeps the MCP SDK's
+# own fixed 4 MiB limit. Needs FastMCP >= 4.2.7 (the first release whose ``http_app()`` accepts
+# ``max_request_body_size``).
+MAX_REQUEST_BODY_SIZE = 16 * 1024 * 1024
+
+_HTTP_APP_SIGNATURE = inspect.signature(FastMCP.http_app)
+
+
+def _http_app(self: FastMCP, *args: Any, **kwargs: Any) -> Any:
+    """``FastMCP.http_app`` with the house request-body cap filled in.
+
+    ``max_request_body_size`` missing or ``None`` becomes ``MAX_REQUEST_BODY_SIZE`` (FastMCP's
+    own ``None`` would mean the SDK default, so ``None`` here means "use the house default").
+    An explicit integer, positional or keyword, wins. Every other argument passes through
+    unchanged. The server's ``run(transport="streamable-http")`` builds its app through
+    ``self.http_app(...)``, so this instance method also covers that path.
+    """
+    bound = _HTTP_APP_SIGNATURE.bind(self, *args, **kwargs)
+    if bound.arguments.get("max_request_body_size") is None:
+        bound.arguments["max_request_body_size"] = MAX_REQUEST_BODY_SIZE
+    return FastMCP.http_app(*bound.args, **bound.kwargs)
+
+
 def _streamable_http_app(
     self: FastMCP,
     path: str | None = None,
@@ -225,6 +255,8 @@ def _streamable_http_app(
         raise ValueError("Explicit allowed_hosts required for wildcard host binding (0.0.0.0 or ::)")
     if allowed_hosts is None:
         allowed_hosts = [host, "localhost", f"{host}:{port}", f"localhost:{port}"]
+    if kwargs.get("max_request_body_size") is None:
+        kwargs["max_request_body_size"] = MAX_REQUEST_BODY_SIZE
     return self.http_app(
         path=path,
         transport="streamable-http",
@@ -528,6 +560,7 @@ def create_server(
 
     # Attach compatibility bridges
     root.streamable_http_app = _streamable_http_app.__get__(root, FastMCP)  # type: ignore[attr-defined]
+    root.http_app = _http_app.__get__(root, FastMCP)  # type: ignore[method-assign]
 
     # 1. Global Parent Middleware (audit logging, timing, and the read-only gate)
     readonly_gate = ReadOnlyGateMiddleware(enforce=active.readonly)
