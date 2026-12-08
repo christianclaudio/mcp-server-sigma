@@ -69,9 +69,19 @@ async def test_get_tag_rejects_blank_id(seen: list[httpx.Request], blank: str) -
     assert seen == []
 
 
+@pytest.mark.parametrize("tag_id", ["a/b", "a?b", "a#b", "../x"])
+async def test_get_tag_rejects_ids_outside_one_segment(seen: list[httpx.Request], tag_id: str) -> None:
+    with pytest.raises(ToolError) as exc:
+        await sigma_get_tag(tag_id=tag_id)
+    err = json.loads(str(exc.value))["error"]
+    assert err["type"] == "invalid_request"
+    assert err["message"].startswith("tag_id must not contain")
+    assert seen == []
+
+
 @pytest.mark.parametrize(
     ("tag_id", "raw_path"),
-    [("..", b"/v2/tags/%2E%2E"), ("../x", b"/v2/tags/%2E%2E/x")],
+    [("..", b"/v2/tags/%2E%2E")],
 )
 async def test_get_tag_encodes_dot_dot(seen: list[httpx.Request], tag_id: str, raw_path: bytes) -> None:
     await sigma_get_tag(tag_id=tag_id)

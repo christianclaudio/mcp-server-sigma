@@ -12,6 +12,7 @@ from typing import Any, NoReturn
 from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from sigma_mcp.client import InvalidPathIdError
 from sigma_mcp.errors import MASK, SigmaAPIError, redact_message
 
 logger = logging.getLogger("sigma_mcp")
@@ -66,7 +67,8 @@ def _item_error(exc: BaseException | str, error_type: str = "internal", *, index
 
     Every per-item error carries a non-empty ``message``. A ``SigmaAPIError`` keeps its
     structured fields (``type``, ``status_code``, ``method``, ``path``, ``detail``,
-    ``request_id``); any other exception, or a plain reason string, gets ``type`` and ``message``.
+    ``request_id``); an ``InvalidPathIdError`` gets type ``invalid_request``; any other exception, or a
+    plain reason string, gets ``type`` and ``message``.
     Callers catch ``Exception`` (never ``BaseException``) per item, so one failure is recorded
     and the batch continues. ``index`` is the item's zero-based position in the list the caller
     is iterating; it is used only in the log line.
@@ -75,6 +77,9 @@ def _item_error(exc: BaseException | str, error_type: str = "internal", *, index
         item: dict[str, Any] = exc.to_dict()
         item["message"] = str(exc)
     else:
+        if isinstance(exc, InvalidPathIdError):
+            # An ID the caller supplied that cannot be one path segment: the same type a tool call reports.
+            error_type = "invalid_request"
         message = exc if isinstance(exc, str) else (str(exc) or type(exc).__name__)
         item = {"type": error_type, "message": message}
     redacted: dict[str, Any] = _redact_value(item)
@@ -315,6 +320,14 @@ def sigma_tool(fn: Callable[..., Any]) -> Callable[..., Any]:
             if isinstance(err.get("detail"), str):
                 err["detail"] = redact_message(err["detail"])
             failure = json.dumps({"error": err})
+        except InvalidPathIdError as e:
+            duration_ms = round((time.perf_counter() - start_t) * 1000, 2)
+            logger.error(
+                "Tool refused an ID that would not stay within one path segment",
+                extra={"tool_name": fn.__name__, "duration_ms": duration_ms},
+            )
+            # Same payload as ``_invalid_request``, built here so no exception rides along as the cause.
+            failure = json.dumps({"error": {"type": "invalid_request", "message": redact_message(str(e))}})
         except Exception as e:
             duration_ms = round((time.perf_counter() - start_t) * 1000, 2)
             logger.error(

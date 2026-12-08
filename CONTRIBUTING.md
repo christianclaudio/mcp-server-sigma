@@ -96,8 +96,9 @@ Adding a tool takes 4 steps:
 1. **Add Client Method** (`src/sigma_mcp/client.py`):
    ```python
    async def get_something(self, resource_id: str) -> JSONValue:
-       # _request() encodes every path segment with _encode_segment(); pass the raw ID.
-       return await self.get(f"/v2/resource/{resource_id}")
+       # Wrap every ID in _path_id(): it returns the raw ID and refuses a "/", "?" or "#".
+       # _request() then encodes every path segment with _encode_segment(); never pre-quote.
+       return await self.get(f"/v2/resource/{_path_id('resource_id', resource_id)}")
    ```
 
 2. **Register Server Tool** on the domain sub-server (wire name is `{domain}_get_something`, for example `admin_get_something`):
