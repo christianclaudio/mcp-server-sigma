@@ -30,7 +30,7 @@ ALL_DOMAINS: tuple[str, ...] = ("workbooks", "datasets", "elements", "workspace"
 # guard unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
 BULK_DESTRUCTIVE_TOOLS: frozenset[str] = frozenset({"admin_bulk_deactivate_members", "admin_bulk_remove_team_members"})
 
-# Job profile ``analyst`` (59 tools), in catalog order.
+# Job profile ``analyst`` (60 tools), in catalog order.
 ANALYST_TOOLS: frozenset[str] = frozenset(
     {
         "workbooks_list_workbooks",
@@ -79,6 +79,7 @@ ANALYST_TOOLS: frozenset[str] = frozenset(
         "workspace_list_recent_files",
         "workspace_get_file",
         "workspace_list_workbooks_for_tag",
+        "workspace_get_tag",
         "workspace_favorite_file",
         "workspace_unfavorite_file",
         "workspace_list_favorites_for_member",

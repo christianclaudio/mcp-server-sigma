@@ -322,7 +322,7 @@ class TestProfileFiltering:
 
     def test_profile_counts(self) -> None:
         expected = {
-            "analyst": 59,
+            "analyst": 60,
             "author": 59,
             "modeler": 66,
             "embed": 80,

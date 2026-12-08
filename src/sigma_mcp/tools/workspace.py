@@ -321,6 +321,22 @@ async def sigma_list_workbooks_for_tag(tag_id: str) -> str:
 list_workbooks_for_tag = sigma_list_workbooks_for_tag
 
 
+@workspace_server.tool(name="get_tag", annotations=ANNOTATION_READ_ONLY, tags={"workspace", "read_only"})
+@sigma_tool
+async def sigma_get_tag(tag_id: str) -> str:
+    """Get one version tag by its ID.
+
+    tag_id: UUID of an active version tag (the ``versionTagId`` from ``workspace_list_tags``).
+    Returns Sigma's tag: versionTagId, name, ownerId, createdBy, updatedBy, createdAt, updatedAt,
+    and isArchived, description and color when Sigma sends them.
+    """
+    _require_ids(tag_id=tag_id)
+    return json.dumps(await (await get_client()).get_tag(tag_id), indent=2)
+
+
+get_tag = sigma_get_tag
+
+
 @workspace_server.tool(name="update_workspace", annotations=ANNOTATION_WRITE_SAFE, tags={"workspace", "mutation"})
 @sigma_tool
 async def sigma_update_workspace(workspace_id: str, body: dict[str, Any]) -> str:

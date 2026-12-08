@@ -37,9 +37,9 @@ ANALYST = PROFILES["analyst"]
 
 # Signed-off counts (total tools, read-only tools); Nexus gates on these.
 SIGNED_OFF = {
-    "full": (339, 147),
-    "readonly": (147, 147),
-    "analyst": (59, 38),
+    "full": (340, 148),
+    "readonly": (148, 148),
+    "analyst": (60, 39),
     "author": (59, 39),
     "modeler": (66, 34),
     "embed": (80, 33),
@@ -197,7 +197,7 @@ async def test_every_tool_has_explicit_read_only_hint() -> None:
     assert missing == []
     reads = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is True}
     writes = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is False}
-    assert len(reads) == 147
+    assert len(reads) == 148
     assert len(writes) == 192
 
 

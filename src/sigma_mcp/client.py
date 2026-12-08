@@ -1573,6 +1573,10 @@ class SigmaClient:
         params: dict[str, Any] = {"page": page} if page else {}
         return await self.paged_list("/v2/tags", params, limit=limit or 200)
 
+    async def get_tag(self, tag_id: str) -> JSONValue:
+        """One version tag by ID (``GET /v2/tags/{tagId}``)."""
+        return await self.get(f"/v2/tags/{tag_id}")
+
     async def create_tag(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/tags", body)
 

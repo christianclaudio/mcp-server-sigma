@@ -118,9 +118,9 @@ domain sub-servers. Build order:
 
 | Profile | Job | Tools | Read-only |
 |---------|-----|------:|----------:|
-| `full` (default) | Every tool, including the 27 in `FULL_ONLY_TOOLS` | 339 | 147 |
-| `readonly` | Every `readOnlyHint=True` tool | 147 | 147 |
-| `analyst` | Consume workbooks and reports | 59 | 38 |
+| `full` (default) | Every tool, including the 27 in `FULL_ONLY_TOOLS` | 340 | 148 |
+| `readonly` | Every `readOnlyHint=True` tool | 148 | 148 |
+| `analyst` | Consume workbooks and reports | 60 | 39 |
 | `author` | Build workbooks and reports | 59 | 39 |
 | `modeler` | Build data models and manage connections | 66 | 34 |
 | `embed` | Embedded analytics and multi-tenant | 80 | 33 |
