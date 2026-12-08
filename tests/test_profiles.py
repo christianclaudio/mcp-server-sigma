@@ -202,7 +202,7 @@ async def test_every_tool_has_explicit_read_only_hint() -> None:
 
 
 @pytest.mark.asyncio
-async def test_author_and_modeler_split_overlap_on_lookups_only() -> None:
+async def test_author_and_modeler_split_overlap_on_lookups_and_workbook_swaps() -> None:
     """The former builder job is split: author and modeler share 12 tools: 10 read-only lookups and the two workbook swap tools."""
     author = await _tool_names(create_server(profile="author"))
     modeler = await _tool_names(create_server(profile="modeler"))

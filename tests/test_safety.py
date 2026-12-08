@@ -332,7 +332,7 @@ class TestProfileFiltering:
         for profile, count in expected.items():
             assert self._probe_profile(profile)["count"] == count, profile
 
-    def test_author_and_modeler_share_only_lookups(self) -> None:
+    def test_author_and_modeler_share_lookups_and_workbook_swaps(self) -> None:
         """The former builder profile is split; author and modeler overlap on 12 tools: 10 lookups and the two workbook swap tools."""
         author = set(self._probe_profile("author")["names"])
         modeler = set(self._probe_profile("modeler")["names"])
