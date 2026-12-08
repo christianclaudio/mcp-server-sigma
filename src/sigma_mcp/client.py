@@ -638,6 +638,29 @@ def _drop_none(params: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in params.items() if value is not None}
 
 
+# Characters that would end or split the path segment an ID is interpolated into.
+_PATH_ID_FORBIDDEN = "/?#"
+
+
+class InvalidPathIdError(ValueError):
+    """An ID that goes into a URL path contains a slash, a question mark or a hash sign."""
+
+
+def _path_id(name: str, value: str) -> str:
+    """Return the ID *value* unchanged, or raise when it would not stay within one path segment.
+
+    IDs are passed raw (``_request`` percent-encodes each segment itself, so never pre-quote them).
+    ``_request`` splits the path on a slash before it encodes, so a slash inside an ID would add
+    path segments; a question mark or hash sign is refused too, so an ID is never read as a query
+    or fragment delimiter. ``..`` is not refused: ``_request`` encodes it as ``%2E%2E``. The check
+    runs while the f-string is built, before ``_request`` is entered, so nothing is sent.
+    """
+    text = str(value)
+    if any(ch in text for ch in _PATH_ID_FORBIDDEN):
+        raise InvalidPathIdError(f"{name} must not contain '/', '?' or '#'; it must stay within one path segment")
+    return text
+
+
 def _format_seconds(seconds: float) -> str:
     """Render a wait in seconds compactly for an error message: ``120``, ``0.5``, ``1e+308``, ``inf``."""
     return f"{seconds:g}"
@@ -1171,7 +1194,7 @@ class SigmaClient:
         return await self.paged_list("/v2/connections")
 
     async def get_connection(self, connection_id: str) -> JSONValue:
-        return await self.get(f"/v2/connections/{connection_id}")
+        return await self.get(f"/v2/connections/{_path_id('connection_id', connection_id)}")
 
     async def create_connection(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/connections", body)
@@ -1185,16 +1208,16 @@ class SigmaClient:
         timeoutSecs, useFriendlyNames, restore) are forwarded through ``fields``.
         """
         body: dict[str, Any] = {"name": name, "details": details, **fields}
-        return await self.put(f"/v2/connections/{connection_id}", body)
+        return await self.put(f"/v2/connections/{_path_id('connection_id', connection_id)}", body)
 
     async def delete_connection(self, connection_id: str) -> int:
-        return await self.delete(f"/v2/connections/{connection_id}")
+        return await self.delete(f"/v2/connections/{_path_id('connection_id', connection_id)}")
 
     async def test_connection(self, connection_id: str) -> JSONValue:
-        return await self.get(f"/v2/connections/{connection_id}/test")
+        return await self.get(f"/v2/connections/{_path_id('connection_id', connection_id)}/test")
 
     async def sync_connection(self, connection_id: str, path: list[str] | None = None) -> JSONValue:
-        return await self.post(f"/v2/connections/{connection_id}/sync", {"path": path or []})
+        return await self.post(f"/v2/connections/{_path_id('connection_id', connection_id)}/sync", {"path": path or []})
 
     async def list_connection_paths(self) -> JSONValue:
         """List all connection paths (global, not per-connection)."""
@@ -1202,29 +1225,38 @@ class SigmaClient:
 
     async def list_columns_for_table(self, table_id: str) -> JSONValue:
         """Get columns for a table by tableId."""
-        return await self.paged_list_token(f"/v2/connections/tables/{table_id}/columns")
+        return await self.paged_list_token(f"/v2/connections/tables/{_path_id('table_id', table_id)}/columns")
 
     async def lookup_connection_path(self, connection_id: str, path: list[str]) -> JSONValue:
-        return await self.post(f"/v2/connection/{connection_id}/lookup", {"path": path})
+        return await self.post(f"/v2/connection/{_path_id('connection_id', connection_id)}/lookup", {"path": path})
 
     # ─── Connection Grants ─────────────────────────────────────────────────
     async def list_connection_grants(self, connection_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/connections/{connection_id}/grants")
+        return await self.paged_list(f"/v2/connections/{_path_id('connection_id', connection_id)}/grants")
 
     async def add_connection_grant(self, connection_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/connections/{connection_id}/grants", body)
+        return await self.post(f"/v2/connections/{_path_id('connection_id', connection_id)}/grants", body)
 
     async def delete_connection_grant(self, connection_id: str, grant_id: str) -> int:
-        return await self.delete(f"/v2/connections/{connection_id}/grants/{grant_id}")
+        return await self.delete(
+            f"/v2/connections/{_path_id('connection_id', connection_id)}/grants/{_path_id('grant_id', grant_id)}"
+        )
 
     async def list_connection_path_grants(self, connection_path_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/connections/paths/{connection_path_id}/grants")
+        return await self.paged_list(
+            f"/v2/connections/paths/{_path_id('connection_path_id', connection_path_id)}/grants"
+        )
 
     async def add_connection_path_grant(self, connection_path_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/connections/paths/{connection_path_id}/grants", body)
+        return await self.post(
+            f"/v2/connections/paths/{_path_id('connection_path_id', connection_path_id)}/grants", body
+        )
 
     async def delete_connection_path_grant(self, connection_path_id: str, grant_id: str) -> int:
-        return await self.delete(f"/v2/connections/paths/{connection_path_id}/grants/{grant_id}")
+        return await self.delete(
+            f"/v2/connections/paths/{_path_id('connection_path_id', connection_path_id)}/grants/"
+            f"{_path_id('grant_id', grant_id)}"
+        )
 
     # ─── Workbooks ─────────────────────────────────────────────────────────
     async def list_workbooks(self, limit: int = 200) -> JSONValue:
@@ -1233,16 +1265,16 @@ class SigmaClient:
     async def get_workbook(self, workbook_id: str, include_contents: bool | None = None) -> JSONValue:
         """GET /v2/workbooks/{workbookId}. ``includeContents`` is sent only when set."""
         params = _drop_none({"includeContents": include_contents})
-        return await self.get(f"/v2/workbooks/{workbook_id}", params=params or None)
+        return await self.get(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}", params=params or None)
 
     async def create_workbook(self, name: str, folder_id: str, description: str = "") -> JSONValue:
         return await self.post("/v2/workbooks", {"name": name, "folderId": folder_id, "description": description})
 
     async def duplicate_workbook(self, workbook_id: str, body: dict[str, Any] | None = None) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/copy", body or {})
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/copy", body or {})
 
     async def update_workbook_contents(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.put(f"/v2/workbooks/{workbook_id}/contents", body)
+        return await self.put(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/contents", body)
 
     async def verify_workbook_spec(self, body: dict[str, Any]) -> JSONValue:
         """Validate a workbook code representation without creating it.
@@ -1258,70 +1290,76 @@ class SigmaClient:
         return _dry_run_result(r, "/v2/workbooks")
 
     async def delete_file(self, inode_id: str) -> int:
-        return await self.delete(f"/v2/files/{inode_id}")
+        return await self.delete(f"/v2/files/{_path_id('inode_id', inode_id)}")
 
     async def list_workbook_pages(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/pages")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/pages")
 
     async def list_workbook_elements(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/elements")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements")
 
     async def list_workbook_columns(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/columns")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/columns")
 
     async def list_workbook_queries(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/queries")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/queries")
 
     async def list_workbook_controls(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/controls")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/controls")
 
     async def list_workbook_sources(self, workbook_id: str) -> JSONValue:
-        r = await self._request("GET", f"/v2/workbooks/{workbook_id}/sources")
+        r = await self._request("GET", f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/sources")
         return self._parse_json_body(r)
 
     async def swap_workbook_connections(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/workbooks/{workbookId}/swapConnections (workbooks_swapWorkbookConnections)."""
-        return await self.post(f"/v2/workbooks/{workbook_id}/swapConnections", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/swapConnections", body)
 
     async def swap_workbook_source_elements(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/workbooks/{workbookId}/swapSourceElements (workbooks_swapWorkbookSourceElements)."""
-        return await self.post(f"/v2/workbooks/{workbook_id}/swapSourceElements", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/swapSourceElements", body)
 
     async def get_workbook_version_history(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/version-history")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/version-history")
 
     async def restore_workbook_version(self, workbook_id: str, version: int) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/restoreVersion", {"version": version})
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/restoreVersion", {"version": version}
+        )
 
     async def list_workbook_lineage(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/lineage")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/lineage")
 
     # ─── Workbook Grants ───────────────────────────────────────────────────
     async def list_workbook_grants(self, workbook_id: str) -> JSONValue:
         return await self.paged_list("/v2/grants", {"inodeId": workbook_id})
 
     async def grant_workbook_access(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/grants", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/grants", body)
 
     async def delete_workbook_grant(self, workbook_id: str, grant_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/grants/{grant_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/grants/{_path_id('grant_id', grant_id)}"
+        )
 
     # ─── Workbook Embeds ───────────────────────────────────────────────────
     async def list_workbook_embeds(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/embeds")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/embeds")
 
     async def create_workbook_embed(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/embeds", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/embeds", body)
 
     async def delete_workbook_embed(self, workbook_id: str, embed_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/embeds/{embed_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/embeds/{_path_id('embed_id', embed_id)}"
+        )
 
     # ─── Workbook Exports ──────────────────────────────────────────────────
     async def export_workbook(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/export", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/export", body)
 
     async def send_workbook(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/send", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/send", body)
 
     # ─── Workbook Schedules ────────────────────────────────────────────────
     async def list_workbook_schedules(self, workbook_id: str) -> JSONValue:
@@ -1331,24 +1369,32 @@ class SigmaClient:
         since 2026-06-02, so a single GET would silently stop at the first page.
         The path is ``/v2.1``; the query parameters are the same as ``/v2``.
         """
-        return await self.paged_list(f"/v2.1/workbooks/{workbook_id}/schedules")
+        return await self.paged_list(f"/v2.1/workbooks/{_path_id('workbook_id', workbook_id)}/schedules")
 
     async def add_workbook_schedule(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/schedules", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/schedules", body)
 
     async def update_workbook_schedule(self, workbook_id: str, schedule_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/workbooks/{workbook_id}/schedules/{schedule_id}", body)
+        return await self.patch(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/schedules/{_path_id('schedule_id', schedule_id)}",
+            body,
+        )
 
     async def delete_workbook_schedule(self, workbook_id: str, schedule_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/schedules/{schedule_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/schedules/{_path_id('schedule_id', schedule_id)}"
+        )
 
     # ─── Workbook Materializations ─────────────────────────────────────────
     async def materialize_workbook(self, workbook_id: str, body: dict[str, Any] | None = None) -> JSONValue:
         """Create a materialization job for a workbook."""
-        return await self.post(f"/v2/workbooks/{workbook_id}/materializations", body or {})
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/materializations", body or {})
 
     async def get_materialization_job(self, workbook_id: str, materialization_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}/materializations/{materialization_id}")
+        return await self.get(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/materializations/"
+            f"{_path_id('materialization_id', materialization_id)}"
+        )
 
     async def list_materialization_schedules(self, workbook_id: str) -> JSONValue:
         """Every materialization schedule for a workbook, following ``nextPage``.
@@ -1356,24 +1402,31 @@ class SigmaClient:
         Paginated-only since 2026-06-02 (``limit``/``page``), like ``list_workbook_schedules``.
         The path is ``/v2.1``; the query parameters are the same as ``/v2``.
         """
-        return await self.paged_list(f"/v2.1/workbooks/{workbook_id}/materialization-schedules")
+        return await self.paged_list(
+            f"/v2.1/workbooks/{_path_id('workbook_id', workbook_id)}/materialization-schedules"
+        )
 
     # ─── Workbook Bookmarks ────────────────────────────────────────────────
     async def list_workbook_bookmarks(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/bookmarks")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks")
 
     async def add_workbook_bookmark(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/bookmarks", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks", body)
 
     async def update_workbook_bookmark(self, workbook_id: str, bookmark_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/workbooks/{workbook_id}/bookmarks/{bookmark_id}", body)
+        return await self.patch(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/{_path_id('bookmark_id', bookmark_id)}",
+            body,
+        )
 
     async def delete_workbook_bookmark(self, workbook_id: str, bookmark_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/bookmarks/{bookmark_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/{_path_id('bookmark_id', bookmark_id)}"
+        )
 
     # ─── Workbook Tags ─────────────────────────────────────────────────────
     async def get_workbook_tags(self, workbook_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/tags")
+        return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags")
 
     async def tag_workbook(self, workbook_id: str, tag_name: str) -> JSONValue:
         """Apply a version tag to a workbook.
@@ -1384,18 +1437,22 @@ class SigmaClient:
         return await self.post("/v2/workbooks/tag", {"workbookId": workbook_id, "tag": tag_name})
 
     async def remove_workbook_tag(self, workbook_id: str, tag_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/tags/{tag_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/{_path_id('tag_id', tag_id)}"
+        )
 
     async def set_workbook_badge(self, workbook_id: str, badge: str, badge_note: str | None = None) -> JSONValue:
         """Set or replace a workbook badge (setWorkbookBadge). Omitting ``badgeNote`` clears the note."""
-        return await self.put(f"/v2/workbooks/{workbook_id}/badge", _badge_body(badge, badge_note))
+        return await self.put(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/badge", _badge_body(badge, badge_note)
+        )
 
     # ─── Templates ─────────────────────────────────────────────────────────
     async def list_templates(self, limit: int = 200) -> JSONValue:
         return await self.paged_list("/v2/templates", limit=limit)
 
     async def get_template(self, template_id: str) -> JSONValue:
-        return await self.get(f"/v2/templates/{template_id}")
+        return await self.get(f"/v2/templates/{_path_id('template_id', template_id)}")
 
     async def save_workbook_from_template(self, template_id: str, folder_id: str, name: str | None = None) -> JSONValue:
         body: dict[str, Any] = {"templateId": template_id, "folderId": folder_id}
@@ -1404,56 +1461,61 @@ class SigmaClient:
         return await self.post("/v2/templates/save_workbook", body)
 
     async def save_template_from_workbook(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/saveTemplate", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/saveTemplate", body)
 
     async def swap_template_sources(self, template_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/templates/{template_id}/swapSources", body)
+        return await self.post(f"/v2/templates/{_path_id('template_id', template_id)}/swapSources", body)
 
     # ─── Data Models ───────────────────────────────────────────────────────
     async def list_data_models(self, limit: int = 200) -> JSONValue:
         return await self.paged_list("/v2/dataModels", limit=limit)
 
     async def get_data_model(self, data_model_id: str) -> JSONValue:
-        return await self.get(f"/v2/dataModels/{data_model_id}")
+        return await self.get(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}")
 
     async def get_data_model_spec(self, data_model_id: str) -> JSONValue:
-        return await self.get(f"/v2/dataModels/{data_model_id}/spec")
+        return await self.get(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/spec")
 
     async def create_data_model_spec(self, spec: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/dataModels/spec", spec)
 
     async def update_data_model_spec(self, data_model_id: str, spec: dict[str, Any]) -> JSONValue:
-        return await self.put(f"/v2/dataModels/{data_model_id}/spec", spec)
+        return await self.put(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/spec", spec)
 
     async def list_data_model_elements(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/dataModels/{data_model_id}/elements")
+        return await self.paged_list(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements")
 
     async def list_data_model_columns(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/dataModels/{data_model_id}/columns")
+        return await self.paged_list(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/columns")
 
     async def list_data_model_sources(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/dataModels/{data_model_id}/sources")
+        return await self.paged_list_token(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/sources")
 
     async def swap_data_model_connections(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/dataModels/{dataModelId}/swapConnections (dataModels_swapDataModelConnections)."""
-        return await self.post(f"/v2/dataModels/{data_model_id}/swapConnections", body)
+        return await self.post(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/swapConnections", body)
 
     async def swap_data_model_source_elements(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/dataModels/{dataModelId}/swapSourceElements (dataModels_swapDataModelSourceElements)."""
-        return await self.post(f"/v2/dataModels/{data_model_id}/swapSourceElements", body)
+        return await self.post(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/swapSourceElements", body)
 
     async def materialize_data_model(self, data_model_id: str, body: dict[str, Any] | None = None) -> JSONValue:
         """Trigger materialization for a data model."""
-        return await self.post(f"/v2/dataModels/{data_model_id}:materialize", body or {})
+        return await self.post(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}:materialize", body or {})
 
     async def get_data_model_materialization(self, data_model_id: str, materialization_id: str) -> JSONValue:
-        return await self.get(f"/v2/dataModels/{data_model_id}/materializations/{materialization_id}")
+        return await self.get(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/materializations/"
+            f"{_path_id('materialization_id', materialization_id)}"
+        )
 
     async def list_data_model_materialization_schedules(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/dataModels/{data_model_id}/materializationSchedules")
+        return await self.paged_list_token(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/materializationSchedules"
+        )
 
     async def list_data_model_lineage(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/dataModels/{data_model_id}/lineage")
+        return await self.paged_list(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/lineage")
 
     async def tag_data_model(self, data_model_id: str, tag_name: str) -> JSONValue:
         """Apply a version tag to a data model.
@@ -1464,7 +1526,9 @@ class SigmaClient:
 
     async def set_data_model_badge(self, data_model_id: str, badge: str, badge_note: str | None = None) -> JSONValue:
         """Set or replace a data model badge (setDataModelBadge). Omitting ``badgeNote`` clears the note."""
-        return await self.put(f"/v2/dataModels/{data_model_id}/badge", _badge_body(badge, badge_note))
+        return await self.put(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/badge", _badge_body(badge, badge_note)
+        )
 
     async def tag_git_repository(
         self,
@@ -1490,7 +1554,7 @@ class SigmaClient:
         return await self.post("/v2/gitIntegration/tagRepository", body)
 
     async def list_data_model_tags(self, data_model_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/dataModels/{data_model_id}/tags")
+        return await self.paged_list(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/tags")
 
     # ─── Members ───────────────────────────────────────────────────────────
     async def list_members(self, limit: int = 200) -> JSONValue:
@@ -1498,26 +1562,26 @@ class SigmaClient:
         return await self.paged_list("/v2.1/members", limit=limit)
 
     async def get_member(self, member_id: str) -> JSONValue:
-        return await self.get(f"/v2/members/{member_id}")
+        return await self.get(f"/v2/members/{_path_id('member_id', member_id)}")
 
     async def create_member(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/members", body)
 
     async def update_member(self, member_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/members/{member_id}", body)
+        return await self.patch(f"/v2/members/{_path_id('member_id', member_id)}", body)
 
     async def deactivate_member(self, member_id: str) -> int:
         """Deactivate a member (Sigma's soft-delete semantic via DELETE /v2/members/{memberId})."""
-        return await self.delete(f"/v2/members/{member_id}")
+        return await self.delete(f"/v2/members/{_path_id('member_id', member_id)}")
 
     async def get_current_user(self) -> JSONValue:
         return await self.get("/v2/whoami")
 
     async def list_member_files(self, member_id: str, limit: int = 200) -> JSONValue:
-        return await self.paged_list(f"/v2/members/{member_id}/files", limit=limit)
+        return await self.paged_list(f"/v2/members/{_path_id('member_id', member_id)}/files", limit=limit)
 
     async def list_recent_files(self, member_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/members/{member_id}/files/recents")
+        return await self.paged_list(f"/v2/members/{_path_id('member_id', member_id)}/files/recents")
 
     # ─── Teams ─────────────────────────────────────────────────────────────
     async def list_teams(self, limit: int = 200) -> JSONValue:
@@ -1525,43 +1589,43 @@ class SigmaClient:
         return await self.paged_list("/v2.1/teams", limit=limit)
 
     async def get_team(self, team_id: str) -> JSONValue:
-        return await self.get(f"/v2/teams/{team_id}")
+        return await self.get(f"/v2/teams/{_path_id('team_id', team_id)}")
 
     async def create_team(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/teams", body)
 
     async def update_team(self, team_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/teams/{team_id}", body)
+        return await self.patch(f"/v2/teams/{_path_id('team_id', team_id)}", body)
 
     async def delete_team(self, team_id: str) -> int:
-        return await self.delete(f"/v2/teams/{team_id}")
+        return await self.delete(f"/v2/teams/{_path_id('team_id', team_id)}")
 
     async def list_team_members(self, team_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/teams/{team_id}/members")
+        return await self.paged_list(f"/v2/teams/{_path_id('team_id', team_id)}/members")
 
     async def update_team_members(self, team_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/teams/{team_id}/members", body)
+        return await self.patch(f"/v2/teams/{_path_id('team_id', team_id)}/members", body)
 
     async def update_team_admins(self, team_id: str, body: dict[str, Any]) -> JSONValue:
         """PATCH /v2/teams/{teamId}/teamAdmins (teams_updateTeamAdmins)."""
-        return await self.patch(f"/v2/teams/{team_id}/teamAdmins", body)
+        return await self.patch(f"/v2/teams/{_path_id('team_id', team_id)}/teamAdmins", body)
 
     async def assign_user_attributes_to_team(self, team_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/teams/{teamId}/assignedUserAttributes (teams_assignUserAttributesToTeam)."""
-        return await self.post(f"/v2/teams/{team_id}/assignedUserAttributes", body)
+        return await self.post(f"/v2/teams/{_path_id('team_id', team_id)}/assignedUserAttributes", body)
 
     # ─── Files / Folders ───────────────────────────────────────────────────
     async def list_files(self, params: dict[str, Any] | None = None) -> JSONValue:
         return await self.paged_list("/v2/files", params)
 
     async def get_file(self, inode_id: str) -> JSONValue:
-        return await self.get(f"/v2/files/{inode_id}")
+        return await self.get(f"/v2/files/{_path_id('inode_id', inode_id)}")
 
     async def create_file(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/files", body)
 
     async def update_file(self, inode_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/files/{inode_id}", body)
+        return await self.patch(f"/v2/files/{_path_id('inode_id', inode_id)}", body)
 
     # ─── Tags ──────────────────────────────────────────────────────────────
     async def list_tags(self, page: str | None = None, limit: int | None = None) -> JSONValue:
@@ -1571,71 +1635,77 @@ class SigmaClient:
 
     async def get_tag(self, tag_id: str) -> JSONValue:
         """One version tag by ID (``GET /v2/tags/{tagId}``)."""
-        return await self.get(f"/v2/tags/{tag_id}")
+        return await self.get(f"/v2/tags/{_path_id('tag_id', tag_id)}")
 
     async def create_tag(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/tags", body)
 
     async def update_tag(self, tag_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/tags/{tag_id}", body)
+        return await self.patch(f"/v2/tags/{_path_id('tag_id', tag_id)}", body)
 
     async def delete_tag(self, tag_id: str) -> int:
-        return await self.delete(f"/v2/tags/{tag_id}")
+        return await self.delete(f"/v2/tags/{_path_id('tag_id', tag_id)}")
 
     async def list_workbooks_for_tag(self, tag_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/tags/{tag_id}/workbooks")
+        return await self.paged_list(f"/v2/tags/{_path_id('tag_id', tag_id)}/workbooks")
 
     # ─── User Attributes ───────────────────────────────────────────────────
     async def list_user_attributes(self) -> JSONValue:
         return await self.paged_list("/v2/user-attributes")
 
     async def get_user_attribute(self, attr_id: str) -> JSONValue:
-        return await self.get(f"/v2/user-attributes/{attr_id}")
+        return await self.get(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}")
 
     async def create_user_attribute(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/user-attributes", body)
 
     async def update_user_attribute(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/user-attributes/{attr_id}", body)
+        return await self.patch(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}", body)
 
     async def delete_user_attribute(self, attr_id: str) -> int:
-        return await self.delete(f"/v2/user-attributes/{attr_id}")
+        return await self.delete(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}")
 
     async def set_user_attribute_for_users(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/user-attributes/{attr_id}/users", body)
+        return await self.post(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/users", body)
 
     async def set_user_attribute_for_teams(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/user-attributes/{attr_id}/teams", body)
+        return await self.post(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/teams", body)
 
     async def set_user_attribute_for_tenants(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/user-attributes/{attr_id}/tenants", body)
+        return await self.post(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/tenants", body)
 
     async def get_user_attribute_user_assignments(self, attr_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/user-attributes/{attr_id}/users")
+        return await self.paged_list(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/users")
 
     async def get_user_attribute_team_assignments(self, attr_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/user-attributes/{attr_id}/teams")
+        return await self.paged_list(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/teams")
 
     async def get_user_attribute_tenant_assignments(self, attr_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/user-attributes/{attr_id}/tenants")
+        return await self.paged_list(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/tenants")
 
     async def update_user_attribute_for_users(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/user-attributes/{attr_id}/users", body)
+        return await self.patch(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/users", body)
 
     async def update_user_attribute_for_teams(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/user-attributes/{attr_id}/teams", body)
+        return await self.patch(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/teams", body)
 
     async def update_user_attribute_for_tenants(self, attr_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/user-attributes/{attr_id}/tenants", body)
+        return await self.patch(f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/tenants", body)
 
     async def delete_user_attribute_for_user(self, attr_id: str, user_id: str) -> int:
-        return await self.delete(f"/v2/user-attributes/{attr_id}/users/{user_id}")
+        return await self.delete(
+            f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/users/{_path_id('user_id', user_id)}"
+        )
 
     async def delete_user_attribute_for_team(self, attr_id: str, team_id: str) -> int:
-        return await self.delete(f"/v2/user-attributes/{attr_id}/teams/{team_id}")
+        return await self.delete(
+            f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/teams/{_path_id('team_id', team_id)}"
+        )
 
     async def delete_user_attribute_for_tenant(self, attr_id: str, tenant_org_id: str) -> int:
-        return await self.delete(f"/v2/user-attributes/{attr_id}/tenants/{tenant_org_id}")
+        return await self.delete(
+            f"/v2/user-attributes/{_path_id('attr_id', attr_id)}/tenants/{_path_id('tenant_org_id', tenant_org_id)}"
+        )
 
     # ─── Account Types ─────────────────────────────────────────────────────
     async def list_account_types(self) -> JSONValue:
@@ -1645,7 +1715,7 @@ class SigmaClient:
         return await self.post("/v2/accountTypes", body)
 
     async def delete_account_type(self, account_type_id: str) -> int:
-        return await self.delete(f"/v2/accountTypes/{account_type_id}")
+        return await self.delete(f"/v2/accountTypes/{_path_id('account_type_id', account_type_id)}")
 
     # ─── Workspaces ────────────────────────────────────────────────────────
     async def list_workspaces(self, limit: int = 200, page: str | None = None) -> JSONValue:
@@ -1657,29 +1727,33 @@ class SigmaClient:
         return await self.paged_list("/v2.1/workspaces", params, limit=limit)
 
     async def get_workspace(self, workspace_id: str) -> JSONValue:
-        return await self.get(f"/v2/workspaces/{workspace_id}")
+        return await self.get(f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}")
 
     async def create_workspace(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/workspaces", body)
 
     async def update_workspace(self, workspace_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/workspaces/{workspace_id}", body)
+        return await self.patch(f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}", body)
 
     async def delete_workspace(self, workspace_id: str) -> int:
-        return await self.delete(f"/v2/workspaces/{workspace_id}")
+        return await self.delete(f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}")
 
     async def list_workspace_grants(
         self, workspace_id: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
         """Every grant from ``page`` (or the first page) to the last; ``limit`` is the page size."""
         params: dict[str, Any] = {"page": page} if page else {}
-        return await self.paged_list(f"/v2/workspaces/{workspace_id}/grants", params, limit=limit or 200)
+        return await self.paged_list(
+            f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}/grants", params, limit=limit or 200
+        )
 
     async def grant_workspace_access(self, workspace_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workspaces/{workspace_id}/grants", body)
+        return await self.post(f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}/grants", body)
 
     async def delete_workspace_grant(self, workspace_id: str, grant_id: str) -> int:
-        return await self.delete(f"/v2/workspaces/{workspace_id}/grants/{grant_id}")
+        return await self.delete(
+            f"/v2/workspaces/{_path_id('workspace_id', workspace_id)}/grants/{_path_id('grant_id', grant_id)}"
+        )
 
     # ─── Favorites ─────────────────────────────────────────────────────────
     async def favorite(self, member_id: str, inode_id: str) -> JSONValue:
@@ -1688,21 +1762,23 @@ class SigmaClient:
 
     async def unfavorite(self, member_id: str, inode_id: str) -> int:
         """Remove a file from a member's favorites."""
-        return await self.delete(f"/v2/favorites/member/{member_id}/file/{inode_id}")
+        return await self.delete(
+            f"/v2/favorites/member/{_path_id('member_id', member_id)}/file/{_path_id('inode_id', inode_id)}"
+        )
 
     async def list_favorites_for_member(self, member_id: str) -> JSONValue:
         """List a member's favorited files."""
-        return await self.paged_list(f"/v2/favorites/member/{member_id}")
+        return await self.paged_list(f"/v2/favorites/member/{_path_id('member_id', member_id)}")
 
     # ─── Grants (generic) ─────────────────────────────────────────────────
     async def create_or_update_grant(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/grants", body)
 
     async def get_grant(self, grant_id: str) -> JSONValue:
-        return await self.get(f"/v2/grants/{grant_id}")
+        return await self.get(f"/v2/grants/{_path_id('grant_id', grant_id)}")
 
     async def delete_grant(self, grant_id: str) -> int:
-        return await self.delete(f"/v2/grants/{grant_id}")
+        return await self.delete(f"/v2/grants/{_path_id('grant_id', grant_id)}")
 
     async def list_grants(self, params: dict[str, Any] | None = None) -> JSONValue:
         return await self.paged_list("/v2/grants", params)
@@ -1714,16 +1790,16 @@ class SigmaClient:
     async def get_report(self, report_id: str, include_contents: bool | None = None) -> JSONValue:
         """GET /v2/reports/{reportId}. ``includeContents`` is sent only when set."""
         params = _drop_none({"includeContents": include_contents})
-        return await self.get(f"/v2/reports/{report_id}", params=params or None)
+        return await self.get(f"/v2/reports/{_path_id('report_id', report_id)}", params=params or None)
 
     async def create_report(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/reports", body)
 
     async def duplicate_report(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/copy", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/copy", body)
 
     async def update_report_contents(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.put(f"/v2/reports/{report_id}/contents", body)
+        return await self.put(f"/v2/reports/{_path_id('report_id', report_id)}/contents", body)
 
     async def verify_report_spec(self, body: dict[str, Any]) -> JSONValue:
         """Validate a report code representation without creating it.
@@ -1740,67 +1816,79 @@ class SigmaClient:
     async def duplicate_tagged_report(
         self, report_id: str, tag_name: str, body: dict[str, Any] | None = None
     ) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/tag/{tag_name}/copy", body or {})
+        return await self.post(
+            f"/v2/reports/{_path_id('report_id', report_id)}/tag/{_path_id('tag_name', tag_name)}/copy", body or {}
+        )
 
     async def list_report_sources(self, report_id: str) -> JSONValue:
-        return await self.get(f"/v2/reports/{report_id}/sources")
+        return await self.get(f"/v2/reports/{_path_id('report_id', report_id)}/sources")
 
     async def swap_report_sources(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/swapSources", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/swapSources", body)
 
     async def list_report_pages(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/pages")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/pages")
 
     async def list_report_page_elements(self, report_id: str, page_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/pages/{page_id}/elements")
+        return await self.paged_list_token(
+            f"/v2/reports/{_path_id('report_id', report_id)}/pages/{_path_id('page_id', page_id)}/elements"
+        )
 
     async def list_report_elements(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/elements")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/elements")
 
     async def list_report_columns(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/columns")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/columns")
 
     async def get_report_element_query(self, report_id: str, element_id: str) -> JSONValue:
-        return await self.get(f"/v2/reports/{report_id}/elements/{element_id}/query")
+        return await self.get(
+            f"/v2/reports/{_path_id('report_id', report_id)}/elements/{_path_id('element_id', element_id)}/query"
+        )
 
     async def list_report_queries(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/queries")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/queries")
 
     async def list_report_controls(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/controls")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/controls")
 
     async def list_report_lineage(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/lineage")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/lineage")
 
     async def get_report_version_history(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/version-history")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/version-history")
 
     async def export_report(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/export", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/export", body)
 
     async def send_report(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/send", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/send", body)
 
     async def list_report_schedules(self, report_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/reports/{report_id}/schedules")
+        return await self.paged_list(f"/v2/reports/{_path_id('report_id', report_id)}/schedules")
 
     async def create_report_schedule(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/schedules", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/schedules", body)
 
     async def update_report_schedule(self, report_id: str, schedule_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/reports/{report_id}/schedules/{schedule_id}", body)
+        return await self.patch(
+            f"/v2/reports/{_path_id('report_id', report_id)}/schedules/{_path_id('schedule_id', schedule_id)}", body
+        )
 
     async def delete_report_schedule(self, report_id: str, schedule_id: str) -> int:
-        return await self.delete(f"/v2/reports/{report_id}/schedules/{schedule_id}")
+        return await self.delete(
+            f"/v2/reports/{_path_id('report_id', report_id)}/schedules/{_path_id('schedule_id', schedule_id)}"
+        )
 
     async def create_report_grant(self, report_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/reports/{report_id}/grants", body)
+        return await self.post(f"/v2/reports/{_path_id('report_id', report_id)}/grants", body)
 
     async def delete_report_grant(self, report_id: str, grant_id: str) -> int:
-        return await self.delete(f"/v2/reports/{report_id}/grants/{grant_id}")
+        return await self.delete(
+            f"/v2/reports/{_path_id('report_id', report_id)}/grants/{_path_id('grant_id', grant_id)}"
+        )
 
     async def list_report_tags(self, report_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/reports/{report_id}/tags")
+        return await self.paged_list_token(f"/v2/reports/{_path_id('report_id', report_id)}/tags")
 
     async def tag_report(self, report_id: str, tag_name: str) -> JSONValue:
         """Apply a version tag to a report.
@@ -1811,125 +1899,136 @@ class SigmaClient:
         return await self.post("/v2/reports/tag", {"reportId": report_id, "tagName": tag_name})
 
     async def remove_report_tag(self, report_id: str, tag_id: str) -> int:
-        return await self.delete(f"/v2/reports/{report_id}/tags/{tag_id}")
+        return await self.delete(f"/v2/reports/{_path_id('report_id', report_id)}/tags/{_path_id('tag_id', tag_id)}")
 
     async def set_report_badge(self, report_id: str, badge: str, badge_note: str | None = None) -> JSONValue:
         """Set or replace a report badge (setReportBadge). Omitting ``badgeNote`` clears the note."""
-        return await self.put(f"/v2/reports/{report_id}/badge", _badge_body(badge, badge_note))
+        return await self.put(f"/v2/reports/{_path_id('report_id', report_id)}/badge", _badge_body(badge, badge_note))
 
     async def convert_workbook_to_report(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/convertToReport", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/convertToReport", body)
 
     # ─── Deployment Policies ──────────────────────────────────────────────
     async def list_deployments(self) -> JSONValue:
         return await self.paged_list_token("/v2/deploymentPolicies")
 
     async def get_deployment(self, policy_id: str) -> JSONValue:
-        return await self.get(f"/v2/deploymentPolicies/{policy_id}")
+        return await self.get(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}")
 
     async def create_deployment(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/deploymentPolicies", body)
 
     async def update_deployment(self, policy_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/deploymentPolicies/{policy_id}", body)
+        return await self.patch(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}", body)
 
     async def delete_deployment(self, policy_id: str) -> int:
         """Delete (archive) a deployment policy."""
-        return await self.delete(f"/v2/deploymentPolicies/{policy_id}")
+        return await self.delete(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}")
 
     async def list_deployment_documents(self, policy_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/deploymentPolicies/{policy_id}/files")
+        return await self.paged_list_token(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/files")
 
     async def add_deployment_documents(self, policy_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/deploymentPolicies/{policy_id}/files", body)
+        return await self.post(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/files", body)
 
     async def remove_deployment_document(self, policy_id: str, inode_id: str) -> int:
-        return await self.delete(f"/v2/deploymentPolicies/{policy_id}/files/{inode_id}")
+        return await self.delete(
+            f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/files/{_path_id('inode_id', inode_id)}"
+        )
 
     async def list_deployable_tenants(self) -> JSONValue:
         return await self.paged_list_token("/v2/deploymentPolicies/tenants")
 
     async def list_deployment_tenants(self, policy_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/deploymentPolicies/{policy_id}/tenants")
+        return await self.paged_list_token(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/tenants")
 
     async def add_deployment_tenant(self, policy_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/deploymentPolicies/{policy_id}/tenants", body)
+        return await self.post(f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/tenants", body)
 
     async def remove_deployment_tenant(self, policy_id: str, tenant_org_id: str) -> int:
-        return await self.delete(f"/v2/deploymentPolicies/{policy_id}/tenants/{tenant_org_id}")
+        return await self.delete(
+            f"/v2/deploymentPolicies/{_path_id('policy_id', policy_id)}/tenants/"
+            f"{_path_id('tenant_org_id', tenant_org_id)}"
+        )
 
     # ─── Tenants ──────────────────────────────────────────────────────────
     async def list_tenants(self) -> JSONValue:
         return await self.paged_list_token("/v2/tenants")
 
     async def get_tenant(self, tenant_id: str) -> JSONValue:
-        return await self.get(f"/v2/tenants/{tenant_id}")
+        return await self.get(f"/v2/tenants/{_path_id('tenant_id', tenant_id)}")
 
     async def create_tenant(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/tenants", body)
 
     async def update_tenant(self, tenant_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/tenants/{tenant_id}", body)
+        return await self.patch(f"/v2/tenants/{_path_id('tenant_id', tenant_id)}", body)
 
     async def delete_tenant(self, tenant_id: str) -> int:
-        return await self.delete(f"/v2/tenants/{tenant_id}")
+        return await self.delete(f"/v2/tenants/{_path_id('tenant_id', tenant_id)}")
 
     async def list_tenant_deployment_capabilities(self, tenant_org_id: str) -> JSONValue:
-        return await self.paged_list_token(f"/v2/tenants/{tenant_org_id}/capabilities/deployments")
+        return await self.paged_list_token(
+            f"/v2/tenants/{_path_id('tenant_org_id', tenant_org_id)}/capabilities/deployments"
+        )
 
     async def batch_add_tenant_capabilities(self, tenant_org_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/tenants/{tenant_org_id}/capabilities/deployments:batchAdd", body)
+        return await self.post(
+            f"/v2/tenants/{_path_id('tenant_org_id', tenant_org_id)}/capabilities/deployments:batchAdd", body
+        )
 
     async def batch_remove_tenant_capabilities(self, tenant_org_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/tenants/{tenant_org_id}/capabilities/deployments:batchRemove", body)
+        return await self.post(
+            f"/v2/tenants/{_path_id('tenant_org_id', tenant_org_id)}/capabilities/deployments:batchRemove", body
+        )
 
     # ─── API Connectors ───────────────────────────────────────────────────
     async def list_api_connectors(self) -> JSONValue:
         return await self.paged_list_token("/v2/api-connectors")
 
     async def get_api_connector(self, connector_id: str) -> JSONValue:
-        return await self.get(f"/v2/api-connectors/{connector_id}")
+        return await self.get(f"/v2/api-connectors/{_path_id('connector_id', connector_id)}")
 
     async def create_api_connector(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/api-connectors", body)
 
     async def update_api_connector(self, connector_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/api-connectors/{connector_id}", body)
+        return await self.patch(f"/v2/api-connectors/{_path_id('connector_id', connector_id)}", body)
 
     async def delete_api_connector(self, connector_id: str) -> int:
-        return await self.delete(f"/v2/api-connectors/{connector_id}")
+        return await self.delete(f"/v2/api-connectors/{_path_id('connector_id', connector_id)}")
 
     # ─── API Credentials ──────────────────────────────────────────────────
     async def list_api_credentials(self) -> JSONValue:
         return await self.paged_list_token("/v2/api-credentials")
 
     async def get_api_credential(self, credential_id: str) -> JSONValue:
-        return await self.get(f"/v2/api-credentials/{credential_id}")
+        return await self.get(f"/v2/api-credentials/{_path_id('credential_id', credential_id)}")
 
     async def create_api_credential(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/api-credentials", body)
 
     async def update_api_credential(self, credential_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/api-credentials/{credential_id}", body)
+        return await self.patch(f"/v2/api-credentials/{_path_id('credential_id', credential_id)}", body)
 
     async def delete_api_credential(self, credential_id: str) -> int:
-        return await self.delete(f"/v2/api-credentials/{credential_id}")
+        return await self.delete(f"/v2/api-credentials/{_path_id('credential_id', credential_id)}")
 
     # ─── Source Swap Policies ─────────────────────────────────────────────
     async def list_source_swap_policies(self) -> JSONValue:
         return await self.paged_list("/v2/sourceSwapPolicies")
 
     async def get_source_swap_policy(self, policy_id: str) -> JSONValue:
-        return await self.get(f"/v2/sourceSwapPolicies/{policy_id}")
+        return await self.get(f"/v2/sourceSwapPolicies/{_path_id('policy_id', policy_id)}")
 
     async def create_source_swap_policy(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/sourceSwapPolicies", body)
 
     async def update_source_swap_policy(self, policy_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/sourceSwapPolicies/{policy_id}", body)
+        return await self.patch(f"/v2/sourceSwapPolicies/{_path_id('policy_id', policy_id)}", body)
 
     async def delete_source_swap_policy(self, policy_id: str) -> int:
-        return await self.delete(f"/v2/sourceSwapPolicies/{policy_id}")
+        return await self.delete(f"/v2/sourceSwapPolicies/{_path_id('policy_id', policy_id)}")
 
     # ─── Shared Templates ─────────────────────────────────────────────────
     async def list_shared_templates(self) -> JSONValue:
@@ -1940,43 +2039,45 @@ class SigmaClient:
         return await self.post("/v2/shared_templates/accept", {"shareId": share_id})
 
     async def delete_shared_template(self, share_id: str) -> int:
-        return await self.delete(f"/v2/shared_templates/{share_id}")
+        return await self.delete(f"/v2/shared_templates/{_path_id('share_id', share_id)}")
 
     # ─── Translations ─────────────────────────────────────────────────────
     async def list_translations(self) -> JSONValue:
         return await self.paged_list("/v2/translations/organization")
 
     async def get_translation(self, lng: str) -> JSONValue:
-        return await self.get(f"/v2/translations/organization/{lng}")
+        return await self.get(f"/v2/translations/organization/{_path_id('lng', lng)}")
 
     async def get_translation_variant(self, lng: str, variant: str) -> JSONValue:
-        return await self.get(f"/v2/translations/organization/{lng}/{variant}")
+        return await self.get(f"/v2/translations/organization/{_path_id('lng', lng)}/{_path_id('variant', variant)}")
 
     async def create_translation(self, lng: str, body: dict[str, Any]) -> JSONValue:
         payload = {**body, "lng": lng}
         return await self.post("/v2/translations/organization", payload)
 
     async def update_translation(self, lng: str, body: dict[str, Any]) -> JSONValue:
-        return await self.put(f"/v2/translations/organization/{lng}", body)
+        return await self.put(f"/v2/translations/organization/{_path_id('lng', lng)}", body)
 
     async def update_translation_variant(self, lng: str, variant: str, body: dict[str, Any]) -> JSONValue:
-        return await self.put(f"/v2/translations/organization/{lng}/{variant}", body)
+        return await self.put(
+            f"/v2/translations/organization/{_path_id('lng', lng)}/{_path_id('variant', variant)}", body
+        )
 
     async def delete_translation(self, lng: str) -> int:
-        return await self.delete(f"/v2/translations/organization/{lng}")
+        return await self.delete(f"/v2/translations/organization/{_path_id('lng', lng)}")
 
     async def delete_translation_variant(self, lng: str, variant: str) -> int:
-        return await self.delete(f"/v2/translations/organization/{lng}/{variant}")
+        return await self.delete(f"/v2/translations/organization/{_path_id('lng', lng)}/{_path_id('variant', variant)}")
 
     # ─── Member extended ──────────────────────────────────────────────────
     async def list_member_teams(self, member_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/members/{member_id}/teams")
+        return await self.paged_list(f"/v2/members/{_path_id('member_id', member_id)}/teams")
 
     async def list_member_schedules(self, member_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/members/{member_id}/schedules")
+        return await self.paged_list(f"/v2/members/{_path_id('member_id', member_id)}/schedules")
 
     async def revoke_member_tokens(self, member_id: str) -> JSONValue:
-        return await self.post(f"/v2/members/{member_id}/revoke")
+        return await self.post(f"/v2/members/{_path_id('member_id', member_id)}/revoke")
 
     # ─── Connection extended ──────────────────────────────────────────────
     async def add_dbt_metadata(
@@ -1989,31 +2090,44 @@ class SigmaClient:
         """
         r = await self._request(
             "POST",
-            f"/v2/connections/{connection_id}/dbtArtifacts",
+            f"/v2/connections/{_path_id('connection_id', connection_id)}/dbtArtifacts",
             files={"artifacts": (filename, artifacts, "application/gzip")},
         )
         return self._parse_json_body(r)
 
     # ─── Workbook extended ────────────────────────────────────────────────
     async def share_workbook_cross_org(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/shareCrossOrg", body)
+        return await self.post(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/shareCrossOrg", body)
 
     async def duplicate_tagged_workbook(
         self, workbook_id: str, tag_name: str, body: dict[str, Any] | None = None
     ) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/tag/{tag_name}/copy", body or {})
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tag/{_path_id('tag_name', tag_name)}/copy",
+            body or {},
+        )
 
     async def list_workbook_page_elements(self, workbook_id: str, page_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/pages/{page_id}/elements")
+        return await self.paged_list(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/pages/{_path_id('page_id', page_id)}/elements"
+        )
 
     async def get_element_query(self, workbook_id: str, element_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}/elements/{element_id}/query")
+        return await self.get(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements/{_path_id('element_id', element_id)}/query"
+        )
 
     async def get_element_columns(self, workbook_id: str, element_id: str) -> JSONValue:
-        return await self.paged_list(f"/v2/workbooks/{workbook_id}/elements/{element_id}/columns")
+        return await self.paged_list(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/columns"
+        )
 
     async def list_element_lineage(self, workbook_id: str, element_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}/lineage/elements/{element_id}")
+        return await self.get(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/lineage/elements/"
+            f"{_path_id('element_id', element_id)}"
+        )
 
     # ─── Query/Download (A3: routed through _request for retry/rate-limit) ─
     async def download_query(self, query_id: str) -> bytes:
@@ -2043,7 +2157,10 @@ class SigmaClient:
     async def download_query_raw(self, query_id: str, *, max_bytes: int | None = None) -> Response:
         """GET /v2/query/{queryId}/download returning the raw Response (for 204 vs 200 checking)."""
         return await self._request(
-            "GET", f"/v2/query/{query_id}/download", allow_statuses=frozenset({204}), max_bytes=max_bytes
+            "GET",
+            f"/v2/query/{_path_id('query_id', query_id)}/download",
+            allow_statuses=frozenset({204}),
+            max_bytes=max_bytes,
         )
 
     async def download_query_export(self, query_id: str, max_bytes: int = 10_000_000) -> dict[str, Any]:
@@ -2101,10 +2218,12 @@ class SigmaClient:
         params: dict[str, Any] = {}
         if version_tag_name:
             params["versionTagName"] = version_tag_name
-        return await self.get(f"/v2/workbooks/{workbook_id}/agents", params=params or None)
+        return await self.get(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/agents", params=params or None)
 
     async def run_workbook_agent(self, workbook_id: str, agent_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/agents/{agent_id}", body)
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/agents/{_path_id('agent_id', agent_id)}", body
+        )
 
     async def list_org_workbook_agents(self, page_token: str | None = None, page_size: int | None = None) -> JSONValue:
         """Every agent from ``page_token`` (or the first page) to the last.
@@ -2119,10 +2238,10 @@ class SigmaClient:
         return await self.post("/v2/organizations/settings/aiConfigs", body)
 
     async def get_org_setting(self, setting_name: str) -> JSONValue:
-        return await self.get(f"/v2/organizations/settings/{setting_name}")
+        return await self.get(f"/v2/organizations/settings/{_path_id('setting_name', setting_name)}")
 
     async def update_org_setting(self, setting_name: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/organizations/settings/{setting_name}", body)
+        return await self.patch(f"/v2/organizations/settings/{_path_id('setting_name', setting_name)}", body)
 
     async def reset_org_email_branding(self) -> int:
         return await self.delete("/v2/organizations/settings/emailBranding")
@@ -2164,29 +2283,36 @@ class SigmaClient:
         return await self.post("/v2/credentials", body)
 
     async def delete_client_credential(self, client_id: str) -> int:
-        return await self.delete(f"/v2/credentials/{client_id}")
+        return await self.delete(f"/v2/credentials/{_path_id('client_id', client_id)}")
 
     async def list_json_web_keys(self, page_token: str | None = None, page_size: int | None = None) -> JSONValue:
         params = _drop_none({"pageToken": page_token})
         return await self.paged_list_token("/v2/jsonWebKeys", params, page_size=page_size or 200)
 
     async def list_jwk_set_keys(self, jwk_set_id: str) -> JSONValue:
-        return await self.get(f"/v2/jwkSets/{jwk_set_id}/jsonWebKeys")
+        return await self.get(f"/v2/jwkSets/{_path_id('jwk_set_id', jwk_set_id)}/jsonWebKeys")
 
     async def create_jwk_set(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/jwkSets", body)
 
     async def create_json_web_key(self, jwk_set_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/jwkSets/{jwk_set_id}/jsonWebKeys", body)
+        return await self.post(f"/v2/jwkSets/{_path_id('jwk_set_id', jwk_set_id)}/jsonWebKeys", body)
 
     async def activate_json_web_key(self, jwk_set_id: str, json_web_key_id: str) -> JSONValue:
-        return await self.post(f"/v2/jwkSets/{jwk_set_id}/jsonWebKeys/{json_web_key_id}:activate", {})
+        return await self.post(
+            f"/v2/jwkSets/{_path_id('jwk_set_id', jwk_set_id)}/jsonWebKeys/"
+            f"{_path_id('json_web_key_id', json_web_key_id)}:activate",
+            {},
+        )
 
     async def delete_jwk_set(self, jwk_set_id: str) -> int:
-        return await self.delete(f"/v2/jwkSets/{jwk_set_id}")
+        return await self.delete(f"/v2/jwkSets/{_path_id('jwk_set_id', jwk_set_id)}")
 
     async def delete_json_web_key(self, jwk_set_id: str, json_web_key_id: str) -> int:
-        return await self.delete(f"/v2/jwkSets/{jwk_set_id}/jsonWebKeys/{json_web_key_id}")
+        return await self.delete(
+            f"/v2/jwkSets/{_path_id('jwk_set_id', jwk_set_id)}/jsonWebKeys/"
+            f"{_path_id('json_web_key_id', json_web_key_id)}"
+        )
 
     async def list_saml_service_providers(
         self, page_token: str | None = None, page_size: int | None = None
@@ -2199,31 +2325,42 @@ class SigmaClient:
     ) -> JSONValue:
         params = _drop_none({"pageToken": page_token})
         return await self.paged_list_token(
-            f"/v2/saml/service-providers/{saml_service_provider_id}/certificates",
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates",
             params,
             page_size=page_size or 200,
         )
 
     async def get_saml_certificate(self, saml_service_provider_id: str, certificate_id: str) -> JSONValue:
-        return await self.get(f"/v2/saml/service-providers/{saml_service_provider_id}/certificates/{certificate_id}")
+        return await self.get(
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates/"
+            f"{_path_id('certificate_id', certificate_id)}"
+        )
 
     async def create_saml_certificate(self, saml_service_provider_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/saml/service-providers/{saml_service_provider_id}/certificates", body)
+        return await self.post(
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates",
+            body,
+        )
 
     async def activate_saml_certificate(self, saml_service_provider_id: str, certificate_id: str) -> JSONValue:
         return await self.post(
-            f"/v2/saml/service-providers/{saml_service_provider_id}/certificates/{certificate_id}/activate",
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates/"
+            f"{_path_id('certificate_id', certificate_id)}/activate",
             {},
         )
 
     async def deactivate_saml_certificate(self, saml_service_provider_id: str, certificate_id: str) -> JSONValue:
         return await self.post(
-            f"/v2/saml/service-providers/{saml_service_provider_id}/certificates/{certificate_id}/deactivate",
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates/"
+            f"{_path_id('certificate_id', certificate_id)}/deactivate",
             {},
         )
 
     async def delete_saml_certificate(self, saml_service_provider_id: str, certificate_id: str) -> int:
-        return await self.delete(f"/v2/saml/service-providers/{saml_service_provider_id}/certificates/{certificate_id}")
+        return await self.delete(
+            f"/v2/saml/service-providers/{_path_id('saml_service_provider_id', saml_service_provider_id)}/certificates/"
+            f"{_path_id('certificate_id', certificate_id)}"
+        )
 
     async def list_plugins(self, page_token: str | None = None, page_size: int | None = None) -> JSONValue:
         params = _drop_none({"pageToken": page_token})
@@ -2235,16 +2372,16 @@ class SigmaClient:
         return await self.paged_list_token("/v2/customFunctions", params, page_size=page_size or 200)
 
     async def get_plugin(self, plugin_id: str) -> JSONValue:
-        return await self.get(f"/v2/plugins/{plugin_id}")
+        return await self.get(f"/v2/plugins/{_path_id('plugin_id', plugin_id)}")
 
     async def create_plugin(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/plugins", body)
 
     async def update_plugin(self, plugin_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/plugins/{plugin_id}", body)
+        return await self.patch(f"/v2/plugins/{_path_id('plugin_id', plugin_id)}", body)
 
     async def delete_plugin(self, plugin_id: str) -> int:
-        return await self.delete(f"/v2/plugins/{plugin_id}")
+        return await self.delete(f"/v2/plugins/{_path_id('plugin_id', plugin_id)}")
 
     async def reset_org_smtp(self) -> int:
         return await self.delete("/v2/organizations/settings/smtp")
@@ -2260,10 +2397,17 @@ class SigmaClient:
         return await self.post("/v2/organizations/settings/storageIntegrations", body)
 
     async def update_storage_integration(self, storage_integration_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/organizations/settings/storageIntegrations/{storage_integration_id}", body)
+        return await self.patch(
+            f"/v2/organizations/settings/storageIntegrations/"
+            f"{_path_id('storage_integration_id', storage_integration_id)}",
+            body,
+        )
 
     async def delete_storage_integration(self, storage_integration_id: str) -> int:
-        return await self.delete(f"/v2/organizations/settings/storageIntegrations/{storage_integration_id}")
+        return await self.delete(
+            f"/v2/organizations/settings/storageIntegrations/"
+            f"{_path_id('storage_integration_id', storage_integration_id)}"
+        )
 
     async def get_audit_log_storage(self) -> JSONValue:
         return await self.get("/v2/organizations/settings/storageIntegration/auditLogging")
@@ -2310,19 +2454,23 @@ class SigmaClient:
         return await self.post("/v2/organizations/settings/aiBudgets/assignments", body)
 
     async def delete_ai_budget_assignment(self, assignment_id: str) -> int:
-        return await self.delete(f"/v2/organizations/settings/aiBudgets/assignments/{assignment_id}")
+        return await self.delete(
+            f"/v2/organizations/settings/aiBudgets/assignments/{_path_id('assignment_id', assignment_id)}"
+        )
 
     async def list_account_type_permissions(self, account_type_id: str) -> JSONValue:
-        return await self.get(f"/v2/accountTypes/{account_type_id}/permissions")
+        return await self.get(f"/v2/accountTypes/{_path_id('account_type_id', account_type_id)}/permissions")
 
     async def update_account_type_permissions(self, account_type_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v2/accountTypes/{account_type_id}/permissions", body)
+        return await self.patch(f"/v2/accountTypes/{_path_id('account_type_id', account_type_id)}/permissions", body)
 
     async def list_team_user_attributes(
         self, team_id: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
         params = _drop_none({"page": page})
-        return await self.paged_list(f"/v2/teams/{team_id}/user-attributes", params, limit=limit or 200)
+        return await self.paged_list(
+            f"/v2/teams/{_path_id('team_id', team_id)}/user-attributes", params, limit=limit or 200
+        )
 
     async def list_tenant_workbooks(
         self,
@@ -2331,33 +2479,40 @@ class SigmaClient:
         deployment_policy_id: str | None = None,
     ) -> JSONValue:
         params = _drop_none({"parentWorkbookId": parent_workbook_id, "deploymentPolicyId": deployment_policy_id})
-        return await self.get(f"/v2/tenants/{tenant_organization_id}/workbooks", params or None)
+        return await self.get(
+            f"/v2/tenants/{_path_id('tenant_organization_id', tenant_organization_id)}/workbooks", params or None
+        )
 
     async def get_webhook_schema(self, workbook_id: str, sequence_id: str) -> JSONValue:
-        return await self.get(f"/v2/webhooks/{workbook_id}/{sequence_id}/schema")
+        return await self.get(
+            f"/v2/webhooks/{_path_id('workbook_id', workbook_id)}/{_path_id('sequence_id', sequence_id)}/schema"
+        )
 
     async def send_webhook(self, workbook_id: str, sequence_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/webhooks/{workbook_id}/{sequence_id}", body)
+        return await self.post(
+            f"/v2/webhooks/{_path_id('workbook_id', workbook_id)}/{_path_id('sequence_id', sequence_id)}", body
+        )
 
     async def get_connection_path(self, inode_id: str) -> JSONValue:
-        return await self.get(f"/v2/connections/paths/{inode_id}")
+        return await self.get(f"/v2/connections/paths/{_path_id('inode_id', inode_id)}")
 
     async def get_warehouse_connection(self, connection_id: str) -> JSONValue:
         """``GET /v3alpha/connections/{connectionId}`` (connection to a cloud data warehouse)."""
-        return await self.get(f"/v3alpha/connections/{connection_id}")
+        return await self.get(f"/v3alpha/connections/{_path_id('connection_id', connection_id)}")
 
     async def create_warehouse_connection(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v3alpha/connections", body)
 
     async def update_warehouse_connection(self, connection_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.patch(f"/v3alpha/connections/{connection_id}", body)
+        return await self.patch(f"/v3alpha/connections/{_path_id('connection_id', connection_id)}", body)
 
     async def list_column_security_rules(
         self, data_model_id: str, element_id: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
         params = _drop_none({"page": page})
         return await self.paged_list(
-            f"/v2/dataModels/{data_model_id}/elements/{element_id}/columnSecurityRules",
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/columnSecurityRules",
             params,
             limit=limit or 200,
         )
@@ -2365,13 +2520,19 @@ class SigmaClient:
     async def create_column_security_rules(
         self, data_model_id: str, element_id: str, rules: list[dict[str, Any]]
     ) -> JSONValue:
-        return await self.post(f"/v2/dataModels/{data_model_id}/elements/{element_id}/columnSecurityRules", rules)
+        return await self.post(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/columnSecurityRules",
+            rules,
+        )
 
     async def update_column_security_rule(
         self, data_model_id: str, element_id: str, column_security_rule_id: str, body: dict[str, Any]
     ) -> JSONValue:
         return await self.put(
-            f"/v2/dataModels/{data_model_id}/elements/{element_id}/columnSecurityRules/{column_security_rule_id}",
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/columnSecurityRules/"
+            f"{_path_id('column_security_rule_id', column_security_rule_id)}",
             body,
         )
 
@@ -2379,69 +2540,117 @@ class SigmaClient:
         self, data_model_id: str, element_id: str, column_security_rule_id: str
     ) -> int:
         return await self.delete(
-            f"/v2/dataModels/{data_model_id}/elements/{element_id}/columnSecurityRules/{column_security_rule_id}"
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/columnSecurityRules/"
+            f"{_path_id('column_security_rule_id', column_security_rule_id)}"
         )
 
     async def create_data_model_materialization_schedule(
         self, data_model_id: str, element_id: str, body: dict[str, Any]
     ) -> JSONValue:
-        return await self.post(f"/v2/dataModels/{data_model_id}/elements/{element_id}/materializationSchedules", body)
+        return await self.post(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules",
+            body,
+        )
 
     async def update_data_model_materialization_schedule(
         self, data_model_id: str, element_id: str, body: dict[str, Any]
     ) -> JSONValue:
-        return await self.patch(f"/v2/dataModels/{data_model_id}/elements/{element_id}/materializationSchedules", body)
+        return await self.patch(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules",
+            body,
+        )
 
     async def delete_data_model_materialization_schedule(self, data_model_id: str, element_id: str) -> int:
-        return await self.delete(f"/v2/dataModels/{data_model_id}/elements/{element_id}/materializationSchedules")
+        return await self.delete(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules"
+        )
 
     async def get_data_model_element_query(
         self, data_model_id: str, element_id: str, tag_name: str | None = None
     ) -> JSONValue:
         params = _drop_none({"tagName": tag_name})
-        return await self.get(f"/v2/dataModels/{data_model_id}/elements/{element_id}/query", params or None)
+        return await self.get(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/query",
+            params or None,
+        )
 
     async def migrate_dataset(self, dataset_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/datasets/{dataset_id}/migrate", body)
+        return await self.post(f"/v2/datasets/{_path_id('dataset_id', dataset_id)}/migrate", body)
 
     async def create_materialization_schedule(
         self, workbook_id: str, element_id: str, body: dict[str, Any]
     ) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/elements/{element_id}/materializationSchedules", body)
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules",
+            body,
+        )
 
     async def update_materialization_schedule(
         self, workbook_id: str, element_id: str, body: dict[str, Any]
     ) -> JSONValue:
-        return await self.patch(f"/v2/workbooks/{workbook_id}/elements/{element_id}/materializationSchedules", body)
+        return await self.patch(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules",
+            body,
+        )
 
     async def delete_materialization_schedule(self, workbook_id: str, element_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/elements/{element_id}/materializationSchedules")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/elements/"
+            f"{_path_id('element_id', element_id)}/materializationSchedules"
+        )
 
     async def get_workbook_bookmark(self, workbook_id: str, bookmark_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}/bookmarks/{bookmark_id}")
+        return await self.get(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/{_path_id('bookmark_id', bookmark_id)}"
+        )
 
     async def list_tagged_workbook_bookmarks(
         self, workbook_id: str, tag_name: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
         params = _drop_none({"page": page})
         return await self.paged_list(
-            f"/v2/workbooks/{workbook_id}/tags/{tag_name}/bookmarks", params, limit=limit or 200
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/{_path_id('tag_name', tag_name)}/bookmarks",
+            params,
+            limit=limit or 200,
         )
 
     async def get_tagged_workbook_bookmark(self, workbook_id: str, tag_name: str, bookmark_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}/tags/{tag_name}/bookmarks/{bookmark_id}")
+        return await self.get(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/"
+            f"{_path_id('tag_name', tag_name)}/bookmarks/"
+            f"{_path_id('bookmark_id', bookmark_id)}"
+        )
 
     async def add_tagged_workbook_bookmark(self, workbook_id: str, tag_name: str, body: dict[str, Any]) -> JSONValue:
         # The spec path keeps the trailing slash.
-        return await self.post(f"/v2/workbooks/{workbook_id}/tags/{tag_name}/bookmarks/", body)
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/{_path_id('tag_name', tag_name)}/bookmarks/",
+            body,
+        )
 
     async def update_tagged_workbook_bookmark(
         self, workbook_id: str, tag_name: str, bookmark_id: str, body: dict[str, Any]
     ) -> JSONValue:
-        return await self.patch(f"/v2/workbooks/{workbook_id}/tags/{tag_name}/bookmarks/{bookmark_id}", body)
+        return await self.patch(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/"
+            f"{_path_id('tag_name', tag_name)}/bookmarks/"
+            f"{_path_id('bookmark_id', bookmark_id)}",
+            body,
+        )
 
     async def delete_tagged_workbook_bookmark(self, workbook_id: str, tag_name: str, bookmark_id: str) -> int:
-        return await self.delete(f"/v2/workbooks/{workbook_id}/tags/{tag_name}/bookmarks/{bookmark_id}")
+        return await self.delete(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags/"
+            f"{_path_id('tag_name', tag_name)}/bookmarks/"
+            f"{_path_id('bookmark_id', bookmark_id)}"
+        )
 
     async def get_report_element_columns(
         self,
@@ -2453,17 +2662,23 @@ class SigmaClient:
     ) -> JSONValue:
         params = _drop_none({"pageToken": page_token, "tagName": tag_name})
         return await self.paged_list_token(
-            f"/v2/reports/{report_id}/elements/{element_id}/columns", params, page_size=page_size or 200
+            f"/v2/reports/{_path_id('report_id', report_id)}/elements/{_path_id('element_id', element_id)}/columns",
+            params,
+            page_size=page_size or 200,
         )
 
     async def list_report_element_lineage(self, report_id: str, element_id: str) -> JSONValue:
-        return await self.get(f"/v2/reports/{report_id}/lineage/elements/{element_id}")
+        return await self.get(
+            f"/v2/reports/{_path_id('report_id', report_id)}/lineage/elements/{_path_id('element_id', element_id)}"
+        )
 
     async def list_member_favorite_files(
         self, member_id: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
         params = _drop_none({"page": page})
-        return await self.paged_list(f"/v2/members/{member_id}/files/favorites", params, limit=limit or 200)
+        return await self.paged_list(
+            f"/v2/members/{_path_id('member_id', member_id)}/files/favorites", params, limit=limit or 200
+        )
 
     async def create_shortcut(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/shortcuts", body)

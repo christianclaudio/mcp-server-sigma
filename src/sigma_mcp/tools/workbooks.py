@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from fastmcp import FastMCP
 
+from sigma_mcp.client import _path_id
 from sigma_mcp.tools.common import (
     ANNOTATION_DESTRUCTIVE,
     ANNOTATION_IDEMPOTENT,
@@ -856,7 +857,7 @@ async def sigma_reassign_workbook_ownership(old_owner_email: str, new_owner_emai
     _seen_cursors: set[str] = set()
     _MAX_PAGES = 200
     for _ in range(_MAX_PAGES):
-        page_data = await c.get(f"/v2/members/{old_member_id}/files", params)
+        page_data = await c.get(f"/v2/members/{_path_id('old_member_id', old_member_id)}/files", params)
         if isinstance(page_data, dict):
             entries = page_data.get("entries", [])
             all_files.extend(entries)
@@ -942,7 +943,9 @@ async def sigma_list_workbooks_shared_with_member(member_id: str) -> str:
     c = await get_client()
 
     # Get member's workbook files (auto-paginate)
-    member_files = await c.auto_paginate(f"/v2/members/{member_id}/files", {"typeFilters": "workbook"})
+    member_files = await c.auto_paginate(
+        f"/v2/members/{_path_id('member_id', member_id)}/files", {"typeFilters": "workbook"}
+    )
     member_wb_ids = {f.get("workbookId") or f.get("id") for f in member_files}
 
     # Get all workbooks
