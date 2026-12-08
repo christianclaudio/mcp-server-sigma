@@ -504,16 +504,6 @@ def _cases() -> list[Case]:
         ),
         (
             "datasets",
-            "sigma_swap_data_model_source_mapping",
-            {"data_model_id": "dm-1", "body": {"sourceMapping": [{"from": "a", "to": "b"}]}},
-            "POST",
-            "/v3alpha/dataModels/dm-1:swapSources",
-            {},
-            {"sourceMapping": [{"from": "a", "to": "b"}]},
-            False,
-        ),
-        (
-            "datasets",
             "sigma_list_column_security_rules",
             {"data_model_id": "dm-1", "element_id": "el-1", "page": "p9", "limit": 10},
             "GET",
@@ -631,16 +621,6 @@ def _cases() -> list[Case]:
             {},
             _NO_BODY,
             True,
-        ),
-        (
-            "elements",
-            "sigma_swap_workbook_source_mapping",
-            {"workbook_id": "wb-1", "body": {"sourceMapping": [{"from": "a", "to": "b"}]}},
-            "POST",
-            "/v3alpha/workbooks/wb-1:swapSources",
-            {},
-            {"sourceMapping": [{"from": "a", "to": "b"}]},
-            False,
         ),
         (
             "workbooks",
@@ -781,7 +761,7 @@ def seen() -> Iterator[list[httpx.Request]]:
 
 
 def test_case_count_is_the_new_tool_surface() -> None:
-    assert len(CASES) == 70  # upload_dbt_artifacts is covered by its own multipart test
+    assert len(CASES) == 68  # upload_dbt_artifacts is covered by its own multipart test
 
 
 @pytest.mark.parametrize(("module", "fn", "kwargs", "method", "path", "query", "body", "_confirm"), CASES)

@@ -53,9 +53,12 @@ list_workbooks = sigma_list_workbooks
 
 @workbooks_server.tool(name="get_workbook", annotations=ANNOTATION_READ_ONLY, tags={"workbooks", "read_only"})
 @sigma_tool
-async def sigma_get_workbook(workbook_id: str) -> str:
-    """Get workbook metadata."""
-    return json.dumps(await (await get_client()).get_workbook(workbook_id), indent=2)
+async def sigma_get_workbook(workbook_id: str, include_contents: bool | None = None) -> str:
+    """Get workbook metadata.
+
+    include_contents: Whether to include the workbook's code representation (`contents`, `documentVersion`) in the response. Defaults to `false`.
+    """
+    return json.dumps(await (await get_client()).get_workbook(workbook_id, include_contents), indent=2)
 
 
 get_workbook = sigma_get_workbook
@@ -495,9 +498,12 @@ list_reports = sigma_list_reports
 
 @workbooks_server.tool(name="get_report", annotations=ANNOTATION_READ_ONLY, tags={"workbooks", "read_only"})
 @sigma_tool
-async def sigma_get_report(report_id: str) -> str:
-    """Get report metadata."""
-    return json.dumps(await (await get_client()).get_report(report_id), indent=2)
+async def sigma_get_report(report_id: str, include_contents: bool | None = None) -> str:
+    """Get report metadata.
+
+    include_contents: Whether to include the report's code representation (`contents`, `documentVersion`) in the response. Defaults to `false`.
+    """
+    return json.dumps(await (await get_client()).get_report(report_id, include_contents), indent=2)
 
 
 get_report = sigma_get_report
@@ -683,7 +689,7 @@ copy_workbook_to_member = sigma_copy_workbook_to_member
 async def sigma_deploy_template_to_folder(
     template_id: str, folder_id: str, name: str, connection_mapping: list[dict[str, Any]] | None = None
 ) -> str:
-    """Full deployment: instantiate a template into a folder, then optionally swap its sources."""
+    """Full deployment: instantiate a template into a folder, then optionally swap its connections."""
     if not template_id or not template_id.strip():
         _invalid_request("template_id is required")
     if not folder_id or not folder_id.strip():
@@ -694,7 +700,7 @@ async def sigma_deploy_template_to_folder(
     wb = await c.save_workbook_from_template(template_id, folder_id, name)
     workbook_id = wb.get("workbookId") if isinstance(wb, dict) else None
     if connection_mapping and workbook_id:
-        swap_result = await c.swap_workbook_sources(workbook_id, {"connectionMapping": connection_mapping})
+        swap_result = await c.swap_workbook_connections(workbook_id, {"connectionMapping": connection_mapping})
         return json.dumps({"workbook": wb, "swap": swap_result}, indent=2)
     return json.dumps({"workbook": wb}, indent=2)
 

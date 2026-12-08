@@ -161,7 +161,7 @@ AUTHOR_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-# Job profile ``modeler`` (66 tools), in catalog order.
+# Job profile ``modeler`` (64 tools), in catalog order.
 MODELER_TOOLS: frozenset[str] = frozenset(
     {
         "workbooks_list_workbooks",
@@ -179,7 +179,6 @@ MODELER_TOOLS: frozenset[str] = frozenset(
         "datasets_update_data_model",
         "datasets_list_data_model_elements",
         "datasets_list_data_model_columns",
-        "datasets_swap_data_model_sources",
         "datasets_list_data_model_lineage",
         "datasets_tag_data_model",
         "datasets_set_data_model_badge",
@@ -190,7 +189,8 @@ MODELER_TOOLS: frozenset[str] = frozenset(
         "elements_list_workbook_page_elements",
         "elements_list_workbook_elements",
         "elements_list_workbook_sources",
-        "elements_swap_workbook_sources",
+        "elements_swap_workbook_connections",
+        "elements_swap_workbook_source_elements",
         "elements_get_element_query",
         "elements_get_element_columns",
         "elements_materialize_element",
@@ -215,7 +215,6 @@ MODELER_TOOLS: frozenset[str] = frozenset(
         "datasets_get_warehouse_connection",
         "datasets_create_warehouse_connection",
         "datasets_update_warehouse_connection",
-        "datasets_swap_data_model_source_mapping",
         "datasets_list_column_security_rules",
         "datasets_create_column_security_rules",
         "datasets_update_column_security_rule",
@@ -229,11 +228,10 @@ MODELER_TOOLS: frozenset[str] = frozenset(
         "elements_create_materialization_schedule",
         "elements_update_materialization_schedule",
         "elements_delete_materialization_schedule",
-        "elements_swap_workbook_source_mapping",
     }
 )
 
-# Job profile ``embed`` (80 tools), in catalog order.
+# Job profile ``embed`` (76 tools), in catalog order.
 EMBED_TOOLS: frozenset[str] = frozenset(
     {
         "workbooks_list_workbooks",
@@ -254,10 +252,8 @@ EMBED_TOOLS: frozenset[str] = frozenset(
         "datasets_sync_connection",
         "datasets_test_connection",
         "datasets_list_data_models",
-        "datasets_swap_data_model_sources",
         "datasets_bulk_sync_tenant_connections",
         "elements_list_workbook_sources",
-        "elements_swap_workbook_sources",
         "elements_swap_template_sources",
         "elements_list_source_swap_policies",
         "elements_get_source_swap_policy",
@@ -314,8 +310,6 @@ EMBED_TOOLS: frozenset[str] = frozenset(
         "datasets_swap_data_model_source_elements",
         "admin_list_tenant_workbooks",
         "datasets_get_warehouse_connection",
-        "datasets_swap_data_model_source_mapping",
-        "elements_swap_workbook_source_mapping",
     }
 )
 

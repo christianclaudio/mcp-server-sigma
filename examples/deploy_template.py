@@ -29,7 +29,7 @@ async def deploy_template(
     workbook_id = wb.get("workbookId")
 
     if connection_mapping and workbook_id:
-        swap = await client.swap_workbook_sources(workbook_id, {"connectionMapping": connection_mapping})
+        swap = await client.swap_workbook_connections(workbook_id, {"connectionMapping": connection_mapping})
         return {"workbook": wb, "swap": swap}
 
     return {"workbook": wb}

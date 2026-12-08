@@ -1230,8 +1230,10 @@ class SigmaClient:
     async def list_workbooks(self, limit: int = 200) -> JSONValue:
         return await self.paged_list("/v2/workbooks", limit=limit)
 
-    async def get_workbook(self, workbook_id: str) -> JSONValue:
-        return await self.get(f"/v2/workbooks/{workbook_id}")
+    async def get_workbook(self, workbook_id: str, include_contents: bool | None = None) -> JSONValue:
+        """GET /v2/workbooks/{workbookId}. ``includeContents`` is sent only when set."""
+        params = _drop_none({"includeContents": include_contents})
+        return await self.get(f"/v2/workbooks/{workbook_id}", params=params or None)
 
     async def create_workbook(self, name: str, folder_id: str, description: str = "") -> JSONValue:
         return await self.post("/v2/workbooks", {"name": name, "folderId": folder_id, "description": description})
@@ -1276,9 +1278,6 @@ class SigmaClient:
     async def list_workbook_sources(self, workbook_id: str) -> JSONValue:
         r = await self._request("GET", f"/v2/workbooks/{workbook_id}/sources")
         return self._parse_json_body(r)
-
-    async def swap_workbook_sources(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/workbooks/{workbook_id}/swapSources", body)
 
     async def swap_workbook_connections(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/workbooks/{workbookId}/swapConnections (workbooks_swapWorkbookConnections)."""
@@ -1434,9 +1433,6 @@ class SigmaClient:
 
     async def list_data_model_sources(self, data_model_id: str) -> JSONValue:
         return await self.paged_list_token(f"/v2/dataModels/{data_model_id}/sources")
-
-    async def swap_data_model_sources(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v2/dataModels/{data_model_id}/swapSources", body)
 
     async def swap_data_model_connections(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/dataModels/{dataModelId}/swapConnections (dataModels_swapDataModelConnections)."""
@@ -1715,8 +1711,10 @@ class SigmaClient:
     async def list_reports(self, limit: int = 200) -> JSONValue:
         return await self.paged_list("/v2/reports", limit=limit)
 
-    async def get_report(self, report_id: str) -> JSONValue:
-        return await self.get(f"/v2/reports/{report_id}")
+    async def get_report(self, report_id: str, include_contents: bool | None = None) -> JSONValue:
+        """GET /v2/reports/{reportId}. ``includeContents`` is sent only when set."""
+        params = _drop_none({"includeContents": include_contents})
+        return await self.get(f"/v2/reports/{report_id}", params=params or None)
 
     async def create_report(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/reports", body)
@@ -2354,9 +2352,6 @@ class SigmaClient:
     async def update_warehouse_connection(self, connection_id: str, body: dict[str, Any]) -> JSONValue:
         return await self.patch(f"/v3alpha/connections/{connection_id}", body)
 
-    async def swap_data_model_source_mapping(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v3alpha/dataModels/{data_model_id}:swapSources", body)
-
     async def list_column_security_rules(
         self, data_model_id: str, element_id: str, page: str | None = None, limit: int | None = None
     ) -> JSONValue:
@@ -2421,9 +2416,6 @@ class SigmaClient:
 
     async def delete_materialization_schedule(self, workbook_id: str, element_id: str) -> int:
         return await self.delete(f"/v2/workbooks/{workbook_id}/elements/{element_id}/materializationSchedules")
-
-    async def swap_workbook_source_mapping(self, workbook_id: str, body: dict[str, Any]) -> JSONValue:
-        return await self.post(f"/v3alpha/workbooks/{workbook_id}:swapSources", body)
 
     async def get_workbook_bookmark(self, workbook_id: str, bookmark_id: str) -> JSONValue:
         return await self.get(f"/v2/workbooks/{workbook_id}/bookmarks/{bookmark_id}")

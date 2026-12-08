@@ -324,16 +324,16 @@ class TestProfileFiltering:
         expected = {
             "analyst": 60,
             "author": 59,
-            "modeler": 66,
-            "embed": 80,
+            "modeler": 64,
+            "embed": 76,
             "access_admin": 73,
             "platform_admin": 41,
         }
         for profile, count in expected.items():
             assert self._probe_profile(profile)["count"] == count, profile
 
-    def test_author_and_modeler_share_only_lookups(self) -> None:
-        """The former builder profile is split; author and modeler overlap on 10 lookups."""
+    def test_author_and_modeler_share_lookups_and_workbook_swaps(self) -> None:
+        """The former builder profile is split; author and modeler overlap on 12 tools: 10 lookups and the two workbook swap tools."""
         author = set(self._probe_profile("author")["names"])
         modeler = set(self._probe_profile("modeler")["names"])
         assert author & modeler == {
@@ -347,4 +347,6 @@ class TestProfileFiltering:
             "elements_get_element_query",
             "elements_get_element_columns",
             "admin_get_current_user",
+            "elements_swap_workbook_connections",
+            "elements_swap_workbook_source_elements",
         }

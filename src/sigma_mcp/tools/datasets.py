@@ -239,16 +239,6 @@ async def sigma_list_data_model_columns(data_model_id: str) -> str:
 list_data_model_columns = sigma_list_data_model_columns
 
 
-@datasets_server.tool(name="swap_data_model_sources", annotations=ANNOTATION_WRITE_SAFE, tags={"datasets", "mutation"})
-@sigma_tool
-async def sigma_swap_data_model_sources(data_model_id: str, body: dict[str, Any]) -> str:
-    """Swap data sources for a data model."""
-    return json.dumps(await (await get_client()).swap_data_model_sources(data_model_id, body), indent=2)
-
-
-swap_data_model_sources = sigma_swap_data_model_sources
-
-
 @datasets_server.tool(
     name="swap_data_model_connections", annotations=ANNOTATION_WRITE_SAFE, tags={"datasets", "mutation"}
 )
@@ -850,23 +840,6 @@ async def sigma_update_warehouse_connection(connection_id: str, body: dict[str, 
 
 
 update_warehouse_connection = sigma_update_warehouse_connection
-
-
-@datasets_server.tool(
-    name="swap_data_model_source_mapping", annotations=ANNOTATION_WRITE_SAFE, tags={"datasets", "mutation"}
-)
-@sigma_tool
-async def sigma_swap_data_model_source_mapping(data_model_id: str, body: dict[str, Any]) -> str:
-    """Beta, v3alpha (private beta; request and response may change). Swap sources on a data model.
-
-    body requires sourceMapping.
-    """
-    _require_ids(data_model_id=data_model_id)
-    _require_body_fields(body, "sourceMapping")
-    return _paged(await (await get_client()).swap_data_model_source_mapping(data_model_id, body))
-
-
-swap_data_model_source_mapping = sigma_swap_data_model_source_mapping
 
 
 @datasets_server.tool(
