@@ -203,7 +203,8 @@ async def outcome(call: Awaitable[str]) -> dict[str, Any]:
         return json.loads(str(exc))["error"]  # type: ignore[no-any-return]
 
 
-async def test_batch_deactivate_members_item_error(net: Net) -> None:  # admin.py:854
+# admin.sigma_bulk_deactivate_members, per-member except
+async def test_batch_deactivate_members_item_error(net: Net) -> None:
     net.routes[("GET", "/v2.1/members")] = {
         "entries": [{"memberId": "a/b", "firstName": "Zed", "lastName": "Zed", "isActive": True}]
     }
@@ -214,14 +215,16 @@ async def test_batch_deactivate_members_item_error(net: Net) -> None:  # admin.p
     assert net.paths == ["GET /v2.1/members"]
 
 
-async def test_onboard_member_team_failure_text(net: Net) -> None:  # admin.py:716
+# admin.sigma_onboard_member, per-team except
+async def test_onboard_member_team_failure_text(net: Net) -> None:
     net.routes[("POST", "/v2/members")] = {"memberId": "m1"}
     out = json.loads(await admin.sigma_onboard_member("a@b.com", "A", "B", team_ids=["t/1"]))
     assert out["teams_added"] == [f"t/1: FAILED ({message('team_id')})"]
     assert net.paths == ["POST /v2/members"]
 
 
-async def test_scan_input_tables_workbook_stage(net: Net) -> None:  # elements.py:366
+# elements.sigma_list_all_input_tables, scan_workbook pages-fetch except
+async def test_scan_input_tables_workbook_stage(net: Net) -> None:
     net.routes[("GET", "/v2/workbooks")] = {"entries": [{"workbookId": "w/1", "name": "W"}]}
     out = await outcome(elements.sigma_list_all_input_tables())
     assert "invalid_request" in types_in(out)
@@ -230,7 +233,8 @@ async def test_scan_input_tables_workbook_stage(net: Net) -> None:  # elements.p
     assert net.paths == ["GET /v2/workbooks"]
 
 
-async def test_scan_input_tables_page_stage(net: Net) -> None:  # elements.py:397
+# elements.sigma_list_all_input_tables, scan_workbook per-page except
+async def test_scan_input_tables_page_stage(net: Net) -> None:
     net.routes[("GET", "/v2/workbooks")] = {"entries": [{"workbookId": "w1", "name": "W"}]}
     net.routes[("GET", "/v2/workbooks/w1/pages")] = {"entries": [{"pageId": "p/1", "name": "P"}]}
     out = await outcome(elements.sigma_list_all_input_tables())
@@ -240,7 +244,8 @@ async def test_scan_input_tables_page_stage(net: Net) -> None:  # elements.py:39
     assert net.paths == ["GET /v2/workbooks", "GET /v2/workbooks/w1/pages"]
 
 
-async def test_reassign_ownership_item_error(net: Net) -> None:  # workbooks.py:899
+# workbooks.sigma_reassign_workbook_ownership, per-file except
+async def test_reassign_ownership_item_error(net: Net) -> None:
     ids = {"old@x.com": "m1", "new@x.com": "m2"}
     net.routes[("GET", "/v2.1/members")] = lambda req: {
         "entries": [{"memberId": ids[req.url.params["email"]], "email": req.url.params["email"]}]
@@ -253,7 +258,8 @@ async def test_reassign_ownership_item_error(net: Net) -> None:  # workbooks.py:
     assert "PATCH /v2/files/f/1" not in net.paths
 
 
-async def test_bulk_sync_connection_item_error(net: Net, monkeypatch: pytest.MonkeyPatch) -> None:  # datasets.py:472
+# datasets.sigma_bulk_sync_tenant_connections, sync_tenant per-connection except
+async def test_bulk_sync_connection_item_error(net: Net, monkeypatch: pytest.MonkeyPatch) -> None:
     net.routes[("GET", "/v2/tenants")] = {"entries": [{"orgId": "o1", "name": "T"}]}
     net.routes[("GET", "/v2/connections")] = {"entries": [{"connectionId": "c/1"}]}
     assert server._client is not None
@@ -270,7 +276,8 @@ async def test_bulk_sync_connection_item_error(net: Net, monkeypatch: pytest.Mon
     assert net.paths == ["GET /v2/tenants", "GET /v2/connections"]
 
 
-async def test_bulk_sync_tenant_item_error(net: Net, monkeypatch: pytest.MonkeyPatch) -> None:  # datasets.py:532
+# datasets.sigma_bulk_sync_tenant_connections, sync_tenant per-tenant except
+async def test_bulk_sync_tenant_item_error(net: Net, monkeypatch: pytest.MonkeyPatch) -> None:
     net.routes[("GET", "/v2/tenants")] = {"entries": [{"orgId": "o1", "name": "T"}]}
     assert server._client is not None
 
