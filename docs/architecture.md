@@ -122,7 +122,7 @@ domain sub-servers. Build order:
 | `readonly` | Every `readOnlyHint=True` tool | 148 | 148 |
 | `analyst` | Consume workbooks and reports | 60 | 39 |
 | `author` | Build workbooks and reports | 59 | 39 |
-| `modeler` | Build data models and manage connections | 62 | 34 |
+| `modeler` | Build data models and manage connections | 64 | 34 |
 | `embed` | Embedded analytics and multi-tenant | 76 | 33 |
 | `access_admin` | Users, teams, grants, and access | 73 | 28 |
 | `platform_admin` | Platform setup: SAML, JWK, storage, SMTP, AI, IPs, plugins, custom functions | 41 | 15 |

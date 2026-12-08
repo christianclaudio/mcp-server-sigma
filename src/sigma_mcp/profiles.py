@@ -161,7 +161,7 @@ AUTHOR_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-# Job profile ``modeler`` (62 tools), in catalog order.
+# Job profile ``modeler`` (64 tools), in catalog order.
 MODELER_TOOLS: frozenset[str] = frozenset(
     {
         "workbooks_list_workbooks",
@@ -189,6 +189,8 @@ MODELER_TOOLS: frozenset[str] = frozenset(
         "elements_list_workbook_page_elements",
         "elements_list_workbook_elements",
         "elements_list_workbook_sources",
+        "elements_swap_workbook_connections",
+        "elements_swap_workbook_source_elements",
         "elements_get_element_query",
         "elements_get_element_columns",
         "elements_materialize_element",

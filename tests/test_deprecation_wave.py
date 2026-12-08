@@ -79,10 +79,8 @@ async def test_removed_tools_are_absent_from_full_and_replacements_stay() -> Non
     listed = {t.name for t in await create_server(profile="full").list_tools()}
     assert listed.isdisjoint(REMOVED_TOOLS)
     assert set(REPLACEMENT_TOOLS) <= listed
-    modeler = {t.name for t in await create_server(profile="modeler").list_tools()}
-    assert set(REPLACEMENT_TOOLS[2:]) <= modeler
-    embed = {t.name for t in await create_server(profile="embed").list_tools()}
-    assert set(REPLACEMENT_TOOLS) <= embed
+    for profile in ("modeler", "embed"):
+        assert set(REPLACEMENT_TOOLS) <= {t.name for t in await create_server(profile=profile).list_tools()}
 
 
 def test_removed_client_methods_and_tool_functions_are_gone() -> None:

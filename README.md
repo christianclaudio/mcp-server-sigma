@@ -312,7 +312,7 @@ Pick a profile with `--profile` or `SIGMA_MCP_PROFILE` (default `full`). Every p
 | `readonly` | Auditor / safe exploration: every tool annotated `readOnlyHint=true` across all mounts. | **148** | 148 |
 | `analyst` | Business user finds, reads, exports and schedules workbooks and reports, bookmarks views, and asks workbook agents. | **60** | 39 |
 | `author` | Workbook author builds, versions and verifies workbooks, reports and templates, and inspects elements while editing. | **59** | 39 |
-| `modeler` | Data modeler maintains connections and data models, swaps workbook/report/model sources and materializes elements. | **62** | 34 |
+| `modeler` | Data modeler maintains connections and data models, swaps workbook/report/model sources and materializes elements. | **64** | 34 |
 | `embed` | Embedded-analytics engineer provisions tenants and tenant dashboards: templates, deployments, source swaps, embeds, tenant user attributes and connection syncs. | **76** | 33 |
 | `access_admin` | Org admin onboards and offboards members, manages teams, grants and user attributes, workspace/workbook/connection access, and org security settings. | **73** | 28 |
 | `platform_admin` | Org admin configures the platform: SAML certificates, JSON Web Keys, storage and audit-log integrations, SMTP and email branding, org AI provider and budgets, allowed IPs, org settings, plugins and custom functions. | **41** | 15 |

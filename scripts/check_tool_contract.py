@@ -29,7 +29,7 @@ EXPECTED_PROFILE_COUNTS: dict[str, tuple[int, int]] = {
     # Job (allowlist) profiles
     "analyst": (60, 39),
     "author": (59, 39),
-    "modeler": (62, 34),
+    "modeler": (64, 34),
     "embed": (76, 33),
     "access_admin": (73, 28),
     "platform_admin": (41, 15),
