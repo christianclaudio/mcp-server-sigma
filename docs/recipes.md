@@ -15,7 +15,7 @@ Maps all 25 official [Sigma API recipes](https://help.sigmacomputing.com/recipes
 | 7 | Delete a workbook | `workspace_delete_file` | Covered | Uses inode deletion (correct endpoint) |
 | 8 | Export a workbook | `workbooks_export_workbook` | Covered | Bounded polling with timeout vs infinite loop |
 | 9 | Grant workbook access | `workbooks_grant_workbook_access` | Covered | — |
-| 10 | Swap workbook sources | `elements_swap_workbook_sources` | Covered | Supports both connection_mapping and source_mapping |
+| 10 | Swap workbook connections | `elements_swap_workbook_connections` | Covered | Connection-level swap; use `elements_swap_workbook_source_elements` for individual sources |
 | 11 | Create a workbook embed | `workbooks_create_workbook_embed` | Covered | — |
 | 12 | Schedule a workbook | `workbooks_add_workbook_schedule` | Covered | — |
 | 13 | Materialize an element | `elements_materialize_element` | Covered | — |

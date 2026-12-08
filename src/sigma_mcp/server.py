@@ -338,7 +338,7 @@ def resource_sigma_capabilities() -> str:
             ],
             "workflow_recommendation": (
                 "Use template-then-stamp pattern (workbooks_deploy_template_to_folder &"
-                " elements_swap_workbook_sources) for automated workbook creation."
+                " elements_swap_workbook_connections) for automated workbook creation."
             ),
         },
         indent=2,
@@ -362,7 +362,7 @@ def prompt_provision_tenant_dashboard(
         f"You are provisioning a new dashboard for tenant '{tenant_id}':\n"
         f"1. Call `workbooks_deploy_template_to_folder` with template_id='{template_id}', folder_id='{folder_id}', and name='{dashboard_name}'.\n"
         f"2. Inspect the created workbook sources using `elements_list_workbook_sources`.\n"
-        f"3. Swap the workbook sources for tenant '{tenant_id}' using `elements_swap_workbook_sources`.\n"
+        f"3. Swap the workbook connections for tenant '{tenant_id}' using `elements_swap_workbook_connections`.\n"
         f"4. Verify the new workbook status and report success."
     )
 
@@ -404,7 +404,7 @@ def prompt_swap_warehouse_source(workbook_id: str, target_connection_id: str) ->
         f"Re-binding data sources for workbook '{workbook_id}' to connection '{target_connection_id}':\n"
         f"1. Retrieve existing sources using `elements_list_workbook_sources(workbook_id='{workbook_id}')`.\n"
         f"2. Inspect target connection paths using `datasets_get_connection(connection_id='{target_connection_id}')`.\n"
-        f"3. Rebind sources using `elements_swap_workbook_sources`."
+        f"3. Rebind sources using `elements_swap_workbook_connections` (or `elements_swap_workbook_source_elements` for individual sources)."
     )
 
 

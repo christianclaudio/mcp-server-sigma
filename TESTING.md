@@ -177,8 +177,6 @@ Full create → verify → cleanup cycle:
 | `workbooks_add_workbook_schedule` | Sigma schedule body schema is complex (exports array + recipients format) |
 | `datasets_create_data_model` | Needs full valid spec with pages, schemaVersion, folderId |
 | `datasets_update_data_model` | Needs complete spec replacement (not partial) |
-| `elements_swap_workbook_sources` | Workbook has no swappable connection sources |
-| `datasets_swap_data_model_sources` | MCP param uses `body` key |
 | `elements_create_source_swap_policy` | API requires specific body format |
 | `admin_list_deployments` | No deployments configured in this org |
 | `datasets_delete_connection_path_grant` | MCP param uses different key name |

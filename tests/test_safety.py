@@ -324,8 +324,8 @@ class TestProfileFiltering:
         expected = {
             "analyst": 60,
             "author": 59,
-            "modeler": 66,
-            "embed": 80,
+            "modeler": 62,
+            "embed": 76,
             "access_admin": 73,
             "platform_admin": 41,
         }

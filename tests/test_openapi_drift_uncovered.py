@@ -54,10 +54,10 @@ def _write_client(tmp_path: Path) -> Path:
 def test_committed_baseline_tags_are_valid() -> None:
     entries = drift.load_uncovered_baseline(BASELINE)
     assert entries is not None
-    assert len(entries) == 24
+    assert len(entries) == 28
     tags = [tag for _method, _path, tag, reason in entries]
     assert set(tags) <= {"deprecated", "excluded"}
-    assert tags.count("deprecated") == 18
+    assert tags.count("deprecated") == 22
     assert tags.count("excluded") == 6
     assert "gap" not in tags
     assert all(reason for _m, _p, _t, reason in entries)

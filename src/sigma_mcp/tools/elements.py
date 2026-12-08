@@ -120,25 +120,6 @@ async def sigma_list_workbook_sources(workbook_id: str) -> str:
 list_workbook_sources = sigma_list_workbook_sources
 
 
-@elements_server.tool(name="swap_workbook_sources", annotations=ANNOTATION_WRITE_SAFE, tags={"elements", "mutation"})
-@sigma_tool
-async def sigma_swap_workbook_sources(
-    workbook_id: str,
-    connection_mapping: list[dict[str, Any]] | None = None,
-    source_mapping: list[dict[str, Any]] | None = None,
-) -> str:
-    """Swap data sources for a workbook. Use connectionMapping for connection-level swaps, sourceMapping for table-level swaps."""
-    body: dict[str, Any] = {}
-    if connection_mapping:
-        body["connectionMapping"] = connection_mapping
-    if source_mapping:
-        body["sourceMapping"] = source_mapping
-    return json.dumps(await (await get_client()).swap_workbook_sources(workbook_id, body), indent=2)
-
-
-swap_workbook_sources = sigma_swap_workbook_sources
-
-
 @elements_server.tool(
     name="swap_workbook_connections", annotations=ANNOTATION_WRITE_SAFE, tags={"elements", "mutation"}
 )
@@ -701,20 +682,3 @@ async def sigma_delete_materialization_schedule(workbook_id: str, element_id: st
 
 
 delete_materialization_schedule = sigma_delete_materialization_schedule
-
-
-@elements_server.tool(
-    name="swap_workbook_source_mapping", annotations=ANNOTATION_WRITE_SAFE, tags={"elements", "mutation"}
-)
-@sigma_tool
-async def sigma_swap_workbook_source_mapping(workbook_id: str, body: dict[str, Any]) -> str:
-    """Beta, v3alpha (private beta; request and response may change). Swap sources on a workbook.
-
-    body requires sourceMapping.
-    """
-    _require_ids(workbook_id=workbook_id)
-    _require_body_fields(body, "sourceMapping")
-    return _paged(await (await get_client()).swap_workbook_source_mapping(workbook_id, body))
-
-
-swap_workbook_source_mapping = sigma_swap_workbook_source_mapping

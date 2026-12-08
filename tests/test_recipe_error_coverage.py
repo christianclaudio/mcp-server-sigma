@@ -90,7 +90,7 @@ async def test_composite_recipes_execution(monkeypatch: pytest.MonkeyPatch) -> N
 
     # Mock template deployment with source mapping
     c.save_workbook_from_template = AsyncMock(return_value={"workbookId": "wb_new"})
-    c.swap_workbook_sources = AsyncMock(return_value={"status": "swapped"})
+    c.swap_workbook_connections = AsyncMock(return_value={"status": "swapped"})
     res_deploy = await srv.sigma_deploy_template_to_folder(
         "tmpl1", "f1", "Deployed Workbook", connection_mapping=[{"source": "c1", "target": "c2"}]
     )
