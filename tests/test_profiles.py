@@ -37,8 +37,8 @@ ANALYST = PROFILES["analyst"]
 
 # Signed-off counts (total tools, read-only tools); Nexus gates on these.
 SIGNED_OFF = {
-    "full": (336, 148),
-    "readonly": (148, 148),
+    "full": (344, 151),
+    "readonly": (151, 151),
     "analyst": (60, 39),
     "author": (59, 39),
     "modeler": (64, 34),
@@ -160,9 +160,9 @@ async def test_full_is_exhaustive_and_every_tool_is_placed() -> None:
 
 
 def test_full_only_tools() -> None:
-    """The 27 full-only tools: both bulk tools, five workspace file/tag mutators, 20 admin tools."""
+    """The 35 full-only tools: both bulk tools, five workspace file/tag mutators, 20 admin tools, 8 drift (#120) tools."""
     assert FULL_ONLY_TOOLS == EXPECTED_FULL_ONLY
-    assert len(FULL_ONLY_TOOLS) == 27
+    assert len(FULL_ONLY_TOOLS) == 35
     assert BULK_DESTRUCTIVE_TOOLS <= FULL_ONLY_TOOLS
     assert server.FULL_ONLY_TOOLS is FULL_ONLY_TOOLS
 
@@ -197,8 +197,8 @@ async def test_every_tool_has_explicit_read_only_hint() -> None:
     assert missing == []
     reads = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is True}
     writes = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is False}
-    assert len(reads) == 148
-    assert len(writes) == 188
+    assert len(reads) == 151
+    assert len(writes) == 193
 
 
 @pytest.mark.asyncio

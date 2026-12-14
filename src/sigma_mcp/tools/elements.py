@@ -165,6 +165,54 @@ async def sigma_swap_workbook_source_elements(
 swap_workbook_source_elements = sigma_swap_workbook_source_elements
 
 
+@elements_server.tool(
+    name="swap_template_connections", annotations=ANNOTATION_WRITE_SAFE, tags={"elements", "mutation"}
+)
+@sigma_tool
+async def sigma_swap_template_connections(
+    template_id: str,
+    connection_mapping: list[dict[str, Any]],
+    copy_input_table_data: bool | None = None,
+) -> str:
+    """Swap template connections (Beta).
+
+    OpenAPI: POST /v2/templates/{templateId}/swapConnections (swapTemplateConnections).
+    ``connection_mapping`` items require ``fromId`` and ``toId``; optional ``swapTables`` and ``paths``
+    (``fromPath``/``toPath`` lists). Custom SQL elements and input tables follow the connection mapping.
+    ``copy_input_table_data`` copies input table rows onto the new connection. Returns Sigma's
+    ``unswappedSources`` and ``unswappedConnections``.
+    """
+    body: dict[str, Any] = {"connectionMapping": connection_mapping}
+    if copy_input_table_data is not None:
+        body["copyInputTableData"] = copy_input_table_data
+    return json.dumps(await (await get_client()).swap_template_connections(template_id, body), indent=2)
+
+
+swap_template_connections = sigma_swap_template_connections
+
+
+@elements_server.tool(
+    name="swap_template_source_elements", annotations=ANNOTATION_WRITE_SAFE, tags={"elements", "mutation"}
+)
+@sigma_tool
+async def sigma_swap_template_source_elements(
+    template_id: str,
+    source_mapping: list[dict[str, Any]],
+) -> str:
+    """Swap template source elements (Beta).
+
+    OpenAPI: POST /v2/templates/{templateId}/swapSourceElements (swapTemplateSourceElements).
+    ``source_mapping`` items require ``from`` and ``to`` (table, data-model, custom-sql, or the
+    deprecated dataset source); optional ``metricMapping`` and ``columnMapping``. Returns Sigma's
+    ``unswappedSources`` (the ``from`` of each source that could not be swapped).
+    """
+    body: dict[str, Any] = {"sourceMapping": source_mapping}
+    return json.dumps(await (await get_client()).swap_template_source_elements(template_id, body), indent=2)
+
+
+swap_template_source_elements = sigma_swap_template_source_elements
+
+
 @elements_server.tool(name="get_element_query", annotations=ANNOTATION_READ_ONLY, tags={"elements", "read_only"})
 @sigma_tool
 async def sigma_get_element_query(workbook_id: str, element_id: str) -> str:

@@ -749,6 +749,9 @@ list_data_model_tags = sigma_list_data_model_tags
 # state a byte limit (https://help.sigmacomputing.com/reference/post-connection-dbt-artifacts).
 # The cap matches the query-export download cap.
 _DBT_ARTIFACT_MAX_BYTES = 10_000_000
+# Sigma's documented caps: 1,000 datasets per list page and 100 entries per AI context write.
+_DATASETS_PAGE_MAX = 1000
+_AI_CONTEXT_MAX_ENTRIES = 100
 
 
 def _paged(data: Any) -> str:
@@ -1011,6 +1014,235 @@ async def sigma_migrate_dataset(dataset_id: str, body: dict[str, Any]) -> str:
 
 
 migrate_dataset = sigma_migrate_dataset
+
+
+# Dataset migration helpers (#120). GET /v2/datasets and GET /v2/datasets/{datasetId} are deprecated
+# upstream; they stay reachable because they are the way to find dataset IDs to migrate.
+
+
+@datasets_server.tool(name="list_datasets", annotations=ANNOTATION_READ_ONLY, tags={"datasets", "read_only"})
+@sigma_tool
+async def sigma_list_datasets(
+    limit: int = 200, owner_id: str | None = None, skip_permission_check: bool | None = None
+) -> str:
+    """Deprecated: Sigma deprecated datasets. Use this only to find dataset IDs for datasets_migrate_dataset.
+
+    OpenAPI: GET /v2/datasets (listDatasets). Each entry carries datasetId, name, owner, path,
+    referenceCount, migrationStatus (migrated, not-migrated or not-required) and
+    migrationToDataModel (null, or for a migrated dataset an object with dataModelId,
+    dataModelUrl, migratedAt and migratedBy). ``owner_id`` keeps one owner's datasets;
+    ``skip_permission_check`` (Sigma admins only) returns every dataset.
+
+    Follows Sigma's pagination to the last page and returns the keys of Sigma's page: ``entries``
+    from every page, ``total`` when Sigma sends it (Sigma's value), and ``nextPage`` null (``hasMore``
+    false where Sigma sends it) since every page is read. ``limit`` is the page size (Sigma's maximum is 1,000).
+    """
+    if not 1 <= limit <= _DATASETS_PAGE_MAX:
+        _invalid_request(f"limit must be between 1 and {_DATASETS_PAGE_MAX}")
+    data = await (await get_client()).list_datasets(limit, owner_id, skip_permission_check)
+    return _paged(data)
+
+
+list_datasets = sigma_list_datasets
+
+
+@datasets_server.tool(name="get_dataset", annotations=ANNOTATION_READ_ONLY, tags={"datasets", "read_only"})
+@sigma_tool
+async def sigma_get_dataset(dataset_id: str) -> str:
+    """Deprecated: Sigma deprecated datasets. Use this only to check a dataset before or after datasets_migrate_dataset.
+
+    OpenAPI: GET /v2/datasets/{datasetId} (getDataset). Returns the dataset's owner, path,
+    referenceCount, migrationStatus and migrationToDataModel (null, or for a migrated dataset an
+    object with dataModelId, dataModelUrl, migratedAt and migratedBy).
+    """
+    _require_ids(dataset_id=dataset_id)
+    return _paged(await (await get_client()).get_dataset(dataset_id))
+
+
+get_dataset = sigma_get_dataset
+
+
+@datasets_server.tool(
+    name="update_dataset_references", annotations=ANNOTATION_WRITE_SAFE, tags={"datasets", "mutation"}
+)
+@sigma_tool
+async def sigma_update_dataset_references(
+    dataset_id: str,
+    reference_types: list[Literal["data-model", "workbook"]] | None = None,
+    confirm: bool = False,
+) -> str:
+    """Beta: Sigma marks this a beta feature. Repoint documents that use a migrated dataset at its data model.
+
+    OpenAPI: POST /v2/datasets/{datasetId}/updateReferences (updateMigratedDatasetReferences).
+    The follow-up or selective repoint after datasets_migrate_dataset (which can also update
+    references through shouldUpdateReferences). ``reference_types`` picks the downstream documents
+    to update (data-model, workbook); omit it to update every type. The destination is the published
+    data model. Sigma queues the updates and answers 202: the result says they were queued, not
+    that they finished. Rewrites what documents point to, so it requires confirm=True.
+    """
+    if not confirm:
+        return _confirm_required("Updating references to the migrated dataset")
+    _require_ids(dataset_id=dataset_id)
+    body: dict[str, Any] = {}
+    if reference_types is not None:
+        if not reference_types:
+            _invalid_request("reference_types must not be empty; omit it to update every type")
+        body["referenceTypes"] = reference_types
+    await (await get_client()).update_dataset_references(dataset_id, body)
+    return json.dumps({"status": "queued", "datasetId": dataset_id, "referenceTypes": reference_types})
+
+
+update_dataset_references = sigma_update_dataset_references
+
+
+# Data model AI context (#120). Sigma marks all three operations a private beta.
+
+
+def _ai_context_entries(entries: list[dict[str, Any]], *, cap: int | None) -> None:
+    """Fail with ``invalid_request`` on an empty entry list, or one over *cap* entries."""
+    if not entries:
+        _invalid_request("entries must hold at least one entry")
+    if cap is not None and len(entries) > cap:
+        _invalid_request(f"entries holds {len(entries)} entries; Sigma takes at most {cap} per call")
+
+
+def _ai_context_body(entries: list[dict[str, Any]], document_version: int | None) -> dict[str, Any]:
+    body: dict[str, Any] = {"entries": entries}
+    if document_version is not None:
+        body["documentVersion"] = document_version
+    return body
+
+
+def _response_entries(data: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The response object and its ``entries`` objects; anything else reads as empty."""
+    obj: dict[str, Any] = data if isinstance(data, dict) else {}
+    entries = obj.get("entries")
+    return obj, [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+
+@datasets_server.tool(
+    name="get_data_model_ai_context", annotations=ANNOTATION_READ_ONLY, tags={"datasets", "read_only"}
+)
+@sigma_tool
+async def sigma_get_data_model_ai_context(data_model_id: str) -> str:
+    """Private beta: Sigma marks this a private beta feature. List a data model's AI context entries.
+
+    OpenAPI: GET /v2/dataModels/{dataModelId}/aiContext (listDataModelAiContext). Needs Can view on
+    the data model. Returns dataModelId, documentVersion (the version the first page was read from;
+    pass it as document_version to the AI context write tools) and entries: the model's instructions,
+    synonyms, sqlGenerationInstructions and questionGuardrails, plus instructions and synonyms for
+    elements, columns and metrics. Entries hidden from the caller are not returned.
+
+    Follows Sigma's pagination to the last page: ``entries`` from every page and ``nextPageToken`` null.
+    """
+    _require_ids(data_model_id=data_model_id)
+    return _paged(await (await get_client()).list_data_model_ai_context(data_model_id))
+
+
+get_data_model_ai_context = sigma_get_data_model_ai_context
+
+
+@datasets_server.tool(
+    name="update_data_model_ai_context", annotations=ANNOTATION_DESTRUCTIVE, tags={"datasets", "destructive"}
+)
+@sigma_tool
+async def sigma_update_data_model_ai_context(
+    data_model_id: str,
+    entries: list[dict[str, Any]],
+    document_version: int | None = None,
+    confirm: bool = False,
+) -> str:
+    """Private beta: Sigma marks this a private beta feature. Create or replace AI context entries. Requires confirm=True.
+
+    OpenAPI: PUT /v2/dataModels/{dataModelId}/aiContext (createOrReplaceDataModelAiContext). Needs
+    Can edit on the data model. Each entry names one target by ``type`` (model, element, column or
+    metric, with elementId, columnId or metricId as the type needs) and the ``context`` to store.
+    Each entry replaces its target's context, so fields left out of it are cleared; targets not
+    listed are left alone. At most 100 entries per call. Context fields are capped by Sigma: at most
+    2,000 characters for instructions on elements, columns and metrics, at most 10,000 characters for
+    each model-level field, and up to 10 synonyms of at most 100 characters each. Sigma validates
+    every entry first and saves none if any is invalid.
+
+    WARNING: a successful call publishes a new version of the data model and discards any
+    unpublished draft changes. ``document_version`` is only a concurrency check: Sigma fails the
+    request if the model changed since that version.
+
+    Returns status published, dataModelId, publishedVersion (the documentVersion Sigma returned),
+    entryCount and entries (the entries Sigma reports it wrote).
+    """
+    if not confirm:
+        return _confirm_required("This destructive operation")
+    _require_ids(data_model_id=data_model_id)
+    _ai_context_entries(entries, cap=_AI_CONTEXT_MAX_ENTRIES)
+    data = await (await get_client()).update_data_model_ai_context(
+        data_model_id, _ai_context_body(entries, document_version)
+    )
+    obj, written = _response_entries(data)
+    return json.dumps(
+        {
+            "status": "published",
+            "dataModelId": obj.get("dataModelId", data_model_id),
+            "publishedVersion": obj.get("documentVersion"),
+            "entryCount": len(written),
+            "entries": written,
+        },
+        indent=2,
+    )
+
+
+update_data_model_ai_context = sigma_update_data_model_ai_context
+
+
+@datasets_server.tool(
+    name="delete_data_model_ai_context", annotations=ANNOTATION_DESTRUCTIVE, tags={"datasets", "destructive"}
+)
+@sigma_tool
+async def sigma_delete_data_model_ai_context(
+    data_model_id: str,
+    entries: list[dict[str, Any]],
+    document_version: int | None = None,
+    confirm: bool = False,
+) -> str:
+    """Private beta: Sigma marks this a private beta feature. Delete listed AI context entries. Requires confirm=True.
+
+    OpenAPI: POST /v2/dataModels/{dataModelId}/aiContext:delete (deleteDataModelAiContext). Needs
+    Can edit on the data model. Each entry names one target by ``type`` (model, element, column or
+    metric, with elementId, columnId or metricId as the type needs); only those targets lose their
+    context. Deleting the model entry removes all model-level AI context, including legacy context
+    set in the Sigma UI. At most 100 entries per call. The request is atomic: one invalid entry fails it.
+
+    WARNING: a call that removes context publishes a new version of the data model and discards
+    any unpublished draft changes. If none of the listed entries had context, nothing is published.
+    ``document_version`` is only a concurrency check: Sigma fails the request if the model changed
+    since that version.
+
+    Returns status (published when Sigma returned at least one entry with the context it removed,
+    else unchanged), dataModelId, documentVersion (as Sigma returned it), removedCount, removed
+    (entries with the removed context) and withoutContext (listed entries that had nothing to delete).
+    """
+    if not confirm:
+        return _confirm_required("This destructive operation")
+    _require_ids(data_model_id=data_model_id)
+    _ai_context_entries(entries, cap=_AI_CONTEXT_MAX_ENTRIES)
+    data = await (await get_client()).delete_data_model_ai_context(
+        data_model_id, _ai_context_body(entries, document_version)
+    )
+    obj, returned = _response_entries(data)
+    removed = [e for e in returned if "context" in e]
+    return json.dumps(
+        {
+            "status": "published" if removed else "unchanged",
+            "dataModelId": obj.get("dataModelId", data_model_id),
+            "documentVersion": obj.get("documentVersion"),
+            "removedCount": len(removed),
+            "removed": removed,
+            "withoutContext": [e for e in returned if "context" not in e],
+        },
+        indent=2,
+    )
+
+
+delete_data_model_ai_context = sigma_delete_data_model_ai_context
 
 
 @datasets_server.tool(name="upload_dbt_artifacts", annotations=ANNOTATION_WRITE_SAFE, tags={"datasets", "mutation"})
