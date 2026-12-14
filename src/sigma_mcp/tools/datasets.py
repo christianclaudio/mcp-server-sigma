@@ -1029,8 +1029,9 @@ async def sigma_list_datasets(
 
     OpenAPI: GET /v2/datasets (listDatasets). Each entry carries datasetId, name, owner, path,
     referenceCount, migrationStatus (migrated, not-migrated or not-required) and
-    migrationToDataModel (the dataModelId of a migrated dataset, or null). ``owner_id`` keeps one
-    owner's datasets; ``skip_permission_check`` (Sigma admins only) returns every dataset.
+    migrationToDataModel (null, or for a migrated dataset an object with dataModelId,
+    dataModelUrl, migratedAt and migratedBy). ``owner_id`` keeps one owner's datasets;
+    ``skip_permission_check`` (Sigma admins only) returns every dataset.
 
     Follows Sigma's pagination to the last page and returns the keys of Sigma's page: ``entries``
     from every page, ``total`` when Sigma sends it (Sigma's value), and ``nextPage`` null (``hasMore``
@@ -1051,8 +1052,8 @@ async def sigma_get_dataset(dataset_id: str) -> str:
     """Deprecated: Sigma deprecated datasets. Use this only to check a dataset before or after datasets_migrate_dataset.
 
     OpenAPI: GET /v2/datasets/{datasetId} (getDataset). Returns the dataset's owner, path,
-    referenceCount, migrationStatus and migrationToDataModel (the dataModelId of a migrated dataset,
-    or null).
+    referenceCount, migrationStatus and migrationToDataModel (null, or for a migrated dataset an
+    object with dataModelId, dataModelUrl, migratedAt and migratedBy).
     """
     _require_ids(dataset_id=dataset_id)
     return _paged(await (await get_client()).get_dataset(dataset_id))
