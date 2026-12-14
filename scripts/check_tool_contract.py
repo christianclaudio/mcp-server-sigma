@@ -24,8 +24,8 @@ REPO = Path(__file__).resolve().parent.parent
 # Expected (total tools, tools annotated readOnlyHint=True) per profile. ``full`` is exhaustive:
 # the two bulk tools are listed and refused at call time unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
 EXPECTED_PROFILE_COUNTS: dict[str, tuple[int, int]] = {
-    "full": (336, 148),
-    "readonly": (148, 148),
+    "full": (344, 151),
+    "readonly": (151, 151),
     # Job (allowlist) profiles
     "analyst": (60, 39),
     "author": (59, 39),
@@ -39,8 +39,8 @@ JOB_PROFILES = ("analyst", "author", "modeler", "embed", "access_admin", "platfo
 # Expected tools per domain mount on ``full`` (README "Feature & Tool Summary" table).
 EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
     "workbooks": 88,
-    "datasets": 52,
-    "elements": 28,
+    "datasets": 58,
+    "elements": 30,
     "workspace": 27,
     "admin": 141,
 }
@@ -48,8 +48,8 @@ EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
 # Expected annotation split on ``full``.
 EXPECTED_DEFAULT = EXPECTED_PROFILE_COUNTS["full"][0]
 EXPECTED_READONLY = EXPECTED_PROFILE_COUNTS["readonly"][0]
-EXPECTED_READ_ONLY = 148
-EXPECTED_DESTRUCTIVE = 57
+EXPECTED_READ_ONLY = 151
+EXPECTED_DESTRUCTIVE = 59
 EXPECTED_IDEMPOTENT = 16
 
 BULK_TOOLS = ("admin_bulk_deactivate_members", "admin_bulk_remove_team_members")
@@ -81,6 +81,14 @@ EXPECTED_FULL_ONLY = {
     "admin_delete_client_credential",
     "admin_get_webhook_schema",
     "admin_send_webhook",
+    "datasets_list_datasets",
+    "datasets_get_dataset",
+    "datasets_update_dataset_references",
+    "datasets_get_data_model_ai_context",
+    "datasets_update_data_model_ai_context",
+    "datasets_delete_data_model_ai_context",
+    "elements_swap_template_connections",
+    "elements_swap_template_source_elements",
 }
 
 PROBE = """

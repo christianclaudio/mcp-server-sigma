@@ -118,8 +118,8 @@ domain sub-servers. Build order:
 
 | Profile | Job | Tools | Read-only |
 |---------|-----|------:|----------:|
-| `full` (default) | Every tool, including the 27 in `FULL_ONLY_TOOLS` | 336 | 148 |
-| `readonly` | Every `readOnlyHint=True` tool | 148 | 148 |
+| `full` (default) | Every tool, including the 35 in `FULL_ONLY_TOOLS` | 344 | 151 |
+| `readonly` | Every `readOnlyHint=True` tool | 151 | 151 |
 | `analyst` | Consume workbooks and reports | 60 | 39 |
 | `author` | Build workbooks and reports | 59 | 39 |
 | `modeler` | Build data models and manage connections | 64 | 34 |

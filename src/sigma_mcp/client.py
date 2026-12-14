@@ -1466,6 +1466,14 @@ class SigmaClient:
     async def swap_template_sources(self, template_id: str, body: dict[str, Any]) -> JSONValue:
         return await self.post(f"/v2/templates/{_path_id('template_id', template_id)}/swapSources", body)
 
+    async def swap_template_connections(self, template_id: str, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/templates/{templateId}/swapConnections (swapTemplateConnections)."""
+        return await self.post(f"/v2/templates/{_path_id('template_id', template_id)}/swapConnections", body)
+
+    async def swap_template_source_elements(self, template_id: str, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/templates/{templateId}/swapSourceElements (swapTemplateSourceElements)."""
+        return await self.post(f"/v2/templates/{_path_id('template_id', template_id)}/swapSourceElements", body)
+
     # ─── Data Models ───────────────────────────────────────────────────────
     async def list_data_models(self, limit: int = 200) -> JSONValue:
         return await self.paged_list("/v2/dataModels", limit=limit)
@@ -1498,6 +1506,20 @@ class SigmaClient:
     async def swap_data_model_source_elements(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
         """POST /v2/dataModels/{dataModelId}/swapSourceElements (dataModels_swapDataModelSourceElements)."""
         return await self.post(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/swapSourceElements", body)
+
+    async def list_data_model_ai_context(self, data_model_id: str, page_size: int = 200) -> JSONValue:
+        """GET /v2/dataModels/{dataModelId}/aiContext (listDataModelAiContext), every page."""
+        return await self.paged_list_token(
+            f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/aiContext", page_size=page_size
+        )
+
+    async def update_data_model_ai_context(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
+        """PUT /v2/dataModels/{dataModelId}/aiContext (createOrReplaceDataModelAiContext)."""
+        return await self.put(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/aiContext", body)
+
+    async def delete_data_model_ai_context(self, data_model_id: str, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/dataModels/{dataModelId}/aiContext:delete (deleteDataModelAiContext)."""
+        return await self.post(f"/v2/dataModels/{_path_id('data_model_id', data_model_id)}/aiContext:delete", body)
 
     async def materialize_data_model(self, data_model_id: str, body: dict[str, Any] | None = None) -> JSONValue:
         """Trigger materialization for a data model."""
@@ -2581,6 +2603,21 @@ class SigmaClient:
 
     async def migrate_dataset(self, dataset_id: str, body: dict[str, Any]) -> JSONValue:
         return await self.post(f"/v2/datasets/{_path_id('dataset_id', dataset_id)}/migrate", body)
+
+    async def list_datasets(
+        self, limit: int = 200, owner_id: str | None = None, skip_permission_check: bool | None = None
+    ) -> JSONValue:
+        """GET /v2/datasets (listDatasets, deprecated upstream), every page."""
+        params = _drop_none({"ownerId": owner_id, "skipPermissionCheck": skip_permission_check})
+        return await self.paged_list("/v2/datasets", params or None, limit=limit)
+
+    async def get_dataset(self, dataset_id: str) -> JSONValue:
+        """GET /v2/datasets/{datasetId} (getDataset, deprecated upstream)."""
+        return await self.get(f"/v2/datasets/{_path_id('dataset_id', dataset_id)}")
+
+    async def update_dataset_references(self, dataset_id: str, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/datasets/{datasetId}/updateReferences (updateMigratedDatasetReferences); answers 202."""
+        return await self.post(f"/v2/datasets/{_path_id('dataset_id', dataset_id)}/updateReferences", body)
 
     async def create_materialization_schedule(
         self, workbook_id: str, element_id: str, body: dict[str, Any]

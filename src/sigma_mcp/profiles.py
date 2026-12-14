@@ -470,6 +470,14 @@ FULL_ONLY_TOOLS: frozenset[str] = frozenset(
         "admin_delete_client_credential",
         "admin_get_webhook_schema",
         "admin_send_webhook",
+        "datasets_list_datasets",
+        "datasets_get_dataset",
+        "datasets_update_dataset_references",
+        "datasets_get_data_model_ai_context",
+        "datasets_update_data_model_ai_context",
+        "datasets_delete_data_model_ai_context",
+        "elements_swap_template_connections",
+        "elements_swap_template_source_elements",
     }
 )
 
