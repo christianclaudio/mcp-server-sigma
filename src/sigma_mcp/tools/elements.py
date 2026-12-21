@@ -730,3 +730,204 @@ async def sigma_delete_materialization_schedule(workbook_id: str, element_id: st
 
 
 delete_materialization_schedule = sigma_delete_materialization_schedule
+
+_SEARCH_DOCUMENT_TYPES = frozenset({"workbook", "data-model", "data-model-element", "table"})
+_DESCRIBE_DOCUMENT_TYPES = frozenset({"data-model", "workbook"})
+_DESCRIBE_ELEMENT_TYPES = frozenset({"table", "data-model-element", "workbook-element"})
+_QUERY_TYPES = frozenset({"data-model", "workbook"})
+
+
+def _require_choice(name: str, value: str, allowed: frozenset[str]) -> str:
+    """Return *value* when it is one of *allowed*; otherwise fail with ``invalid_request``."""
+    if not isinstance(value, str) or value not in allowed:
+        _invalid_request(f"{name} must be one of: {', '.join(sorted(allowed))}")
+    return value
+
+
+def _optional_id(name: str, value: str | None) -> str | None:
+    """Return *value*, or ``None`` when the caller omitted it."""
+    if value is None:
+        return None
+    _require_ids(**{name: value})
+    return value
+
+
+@elements_server.tool(name="search_documents", annotations=ANNOTATION_READ_ONLY, tags={"elements", "read_only"})
+@sigma_tool
+async def sigma_search_documents(
+    query: str,
+    page_size: int | None = None,
+    document_type: str | list[str] | None = None,
+    owner_id: str | None = None,
+    connection_id: str | None = None,
+) -> str:
+    """Search documents (Beta).
+
+    OpenAPI: GET /v2/search (search_documents). Searches workbooks, data models, data model
+    elements, and tables by text. Returns at most 20 results, with no pagination. ``query`` is
+    required and may be up to 500 characters. ``page_size`` is 1 to 20 (Sigma defaults to 10).
+    ``document_type`` is one type or a list of ``workbook``, ``data-model``, ``data-model-element``,
+    and ``table``. ``owner_id`` and ``connection_id`` are sent as ``filters[ownerId]`` and
+    ``filters[connectionId]``. Use a result ID with ``elements_describe_document`` or
+    ``elements_describe_element``.
+    """
+    if not isinstance(query, str) or not query.strip():
+        _invalid_request("query is required")
+    if len(query) > 500:
+        _invalid_request("query must be at most 500 characters")
+    if page_size is not None and (
+        not isinstance(page_size, int) or isinstance(page_size, bool) or not 1 <= page_size <= 20
+    ):
+        _invalid_request("page_size must be an integer from 1 to 20")
+    types: str | list[str] | None = None
+    if document_type is not None:
+        if isinstance(document_type, str):
+            types = _require_choice("document_type", document_type, _SEARCH_DOCUMENT_TYPES)
+        elif isinstance(document_type, list) and document_type:
+            types = [_require_choice("document_type", item, _SEARCH_DOCUMENT_TYPES) for item in document_type]
+        else:
+            _invalid_request("document_type must be a document type or a non-empty list of document types")
+    owner = _optional_id("owner_id", owner_id)
+    connection = _optional_id("connection_id", connection_id)
+    result = await (await get_client()).search_documents(
+        query=query,
+        page_size=page_size,
+        document_type=types,
+        owner_id=owner,
+        connection_id=connection,
+    )
+    return json.dumps(result, indent=2)
+
+
+search_documents = sigma_search_documents
+
+
+@elements_server.tool(name="describe_document", annotations=ANNOTATION_READ_ONLY, tags={"elements", "read_only"})
+@sigma_tool
+async def sigma_describe_document(
+    type: str,
+    data_model_id: str | None = None,
+    workbook_id: str | None = None,
+) -> str:
+    """List the elements of a workbook or data model (Beta).
+
+    OpenAPI: POST /v2/describe/document (describe_document). Read-only: the POST lists queryable
+    elements and a document URL. ``type`` is ``data-model`` (requires ``data_model_id``) or
+    ``workbook`` (requires ``workbook_id``). Pass an ``elementId`` from the response to
+    ``elements_describe_element`` or use it as the table name in ``elements_query``.
+    """
+    kind = _require_choice("type", type, _DESCRIBE_DOCUMENT_TYPES)
+    body: dict[str, Any] = {"type": kind}
+    if kind == "data-model":
+        _require_ids(data_model_id=data_model_id or "")
+        if workbook_id is not None:
+            _invalid_request("workbook_id is only valid when type is workbook")
+        body["dataModelId"] = data_model_id
+    else:
+        _require_ids(workbook_id=workbook_id or "")
+        if data_model_id is not None:
+            _invalid_request("data_model_id is only valid when type is data-model")
+        body["workbookId"] = workbook_id
+    return json.dumps(await (await get_client()).describe_document(body), indent=2)
+
+
+describe_document = sigma_describe_document
+
+
+@elements_server.tool(name="describe_element", annotations=ANNOTATION_READ_ONLY, tags={"elements", "read_only"})
+@sigma_tool
+async def sigma_describe_element(
+    type: str,
+    table_id: str | None = None,
+    data_model_id: str | None = None,
+    workbook_id: str | None = None,
+    element_id: str | None = None,
+    include_filters_and_controls: bool | None = None,
+) -> str:
+    """Describe an element or warehouse table (Beta).
+
+    OpenAPI: POST /v2/describe/element (describe_element). Read-only: the POST returns columns
+    and metrics. ``type`` is ``table`` (requires ``table_id``), ``data-model-element`` (requires
+    ``data_model_id`` and ``element_id``), or ``workbook-element`` (requires ``workbook_id`` and
+    ``element_id``). Set ``include_filters_and_controls`` to true on a workbook-element request
+    to also get filters and controls for ``elements_query`` overrides.
+    """
+    kind = _require_choice("type", type, _DESCRIBE_ELEMENT_TYPES)
+    body: dict[str, Any] = {"type": kind}
+    if kind == "table":
+        _require_ids(table_id=table_id or "")
+        if data_model_id is not None or workbook_id is not None or element_id is not None:
+            _invalid_request("table requests take table_id only")
+        if include_filters_and_controls is not None:
+            _invalid_request("include_filters_and_controls is only valid when type is workbook-element")
+        body["tableId"] = table_id
+    elif kind == "data-model-element":
+        _require_ids(data_model_id=data_model_id or "", element_id=element_id or "")
+        if table_id is not None or workbook_id is not None:
+            _invalid_request("data-model-element requests take data_model_id and element_id only")
+        if include_filters_and_controls is not None:
+            _invalid_request("include_filters_and_controls is only valid when type is workbook-element")
+        body["dataModelId"] = data_model_id
+        body["elementId"] = element_id
+    else:
+        _require_ids(workbook_id=workbook_id or "", element_id=element_id or "")
+        if table_id is not None or data_model_id is not None:
+            _invalid_request("workbook-element requests take workbook_id and element_id only")
+        body["workbookId"] = workbook_id
+        body["elementId"] = element_id
+        if include_filters_and_controls is not None:
+            body["includeFiltersAndControls"] = include_filters_and_controls
+    return json.dumps(await (await get_client()).describe_element(body), indent=2)
+
+
+describe_element = sigma_describe_element
+
+
+@elements_server.tool(name="query", annotations=ANNOTATION_READ_ONLY, tags={"elements", "read_only"})
+@sigma_tool
+async def sigma_query(
+    type: str,
+    query: str,
+    data_model_id: str | None = None,
+    workbook_id: str | None = None,
+    overrides: dict[str, Any] | None = None,
+) -> str:
+    """Query a data model or workbook with SQL (Beta).
+
+    OpenAPI: POST /v2/query (query). Read-only: the POST runs SQL and returns rows; the workbook
+    is not changed. Requires the **Query data with the Sigma REST API** permission. ``type`` is
+    ``data-model`` (requires ``data_model_id``) or ``workbook`` (requires ``workbook_id``).
+    Reference each table by its element ID and each column by its column ID, in double quotes.
+    ``overrides`` is accepted only for workbook queries and may list at most 50 filters and 50
+    controls. Get IDs from ``elements_describe_document`` and ``elements_describe_element``.
+    """
+    kind = _require_choice("type", type, _QUERY_TYPES)
+    if not isinstance(query, str) or not query.strip():
+        _invalid_request("query is required")
+    body: dict[str, Any] = {"type": kind, "query": query}
+    if kind == "data-model":
+        _require_ids(data_model_id=data_model_id or "")
+        if workbook_id is not None:
+            _invalid_request("workbook_id is only valid when type is workbook")
+        if overrides is not None:
+            _invalid_request("overrides is only valid when type is workbook")
+        body["dataModelId"] = data_model_id
+    else:
+        _require_ids(workbook_id=workbook_id or "")
+        if data_model_id is not None:
+            _invalid_request("data_model_id is only valid when type is data-model")
+        body["workbookId"] = workbook_id
+        if overrides is not None:
+            if not isinstance(overrides, dict):
+                _invalid_request("overrides must be an object")
+            filters = overrides.get("filters")
+            controls = overrides.get("controls")
+            if filters is not None and (not isinstance(filters, list) or len(filters) > 50):
+                _invalid_request("overrides.filters must be a list of at most 50 items")
+            if controls is not None and (not isinstance(controls, list) or len(controls) > 50):
+                _invalid_request("overrides.controls must be a list of at most 50 items")
+            body["overrides"] = overrides
+    return json.dumps(await (await get_client()).query(body), indent=2)
+
+
+query = sigma_query

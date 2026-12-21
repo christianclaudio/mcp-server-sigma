@@ -197,6 +197,10 @@ class TestReadonlyMode:
             "workbooks_verify_workbook_spec",
             "workbooks_verify_report_spec",
             "workbooks_download_query_export",
+            "elements_search_documents",
+            "elements_describe_document",
+            "elements_describe_element",
+            "elements_query",
         ):
             assert is_read_only_tool(await app.get_tool(tool_name)), tool_name
 
@@ -215,6 +219,10 @@ class TestReadonlyMode:
             "workbooks_verify_workbook_spec",
             "workbooks_verify_report_spec",
             "workbooks_download_query_export",
+            "elements_search_documents",
+            "elements_describe_document",
+            "elements_describe_element",
+            "elements_query",
         ):
             ctx = MagicMock()
             ctx.method = "tools/call"

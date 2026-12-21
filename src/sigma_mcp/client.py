@@ -2719,3 +2719,41 @@ class SigmaClient:
 
     async def create_shortcut(self, body: dict[str, Any]) -> JSONValue:
         return await self.post("/v2/shortcuts", body)
+
+    # ─── Search, describe, and SQL query (Beta) ────────────────────────────
+    async def search_documents(
+        self,
+        query: str | None = None,
+        page_size: int | None = None,
+        document_type: str | list[str] | None = None,
+        owner_id: str | None = None,
+        connection_id: str | None = None,
+    ) -> JSONValue:
+        """GET /v2/search (search_documents, Beta). Unset filters are omitted.
+
+        ``filters`` is sent in the spec's bracket notation: ``filters[ownerId]`` and
+        ``filters[connectionId]``. A list ``document_type`` is sent as a repeated
+        ``documentType`` query parameter.
+        """
+        params = _drop_none(
+            {
+                "query": query,
+                "pageSize": page_size,
+                "documentType": document_type,
+                "filters[ownerId]": owner_id,
+                "filters[connectionId]": connection_id,
+            }
+        )
+        return await self.get("/v2/search", params=params or None)
+
+    async def describe_document(self, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/describe/document (describe_document, Beta). Read-only."""
+        return await self.post("/v2/describe/document", body)
+
+    async def describe_element(self, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/describe/element (describe_element, Beta). Read-only."""
+        return await self.post("/v2/describe/element", body)
+
+    async def query(self, body: dict[str, Any]) -> JSONValue:
+        """POST /v2/query (query, Beta). Runs SQL; the workbook or data model is not changed."""
+        return await self.post("/v2/query", body)

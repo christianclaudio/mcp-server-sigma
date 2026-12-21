@@ -37,8 +37,8 @@ ANALYST = PROFILES["analyst"]
 
 # Signed-off counts (total tools, read-only tools); Nexus gates on these.
 SIGNED_OFF = {
-    "full": (344, 151),
-    "readonly": (151, 151),
+    "full": (348, 155),
+    "readonly": (155, 155),
     "analyst": (60, 39),
     "author": (59, 39),
     "modeler": (64, 34),
@@ -160,9 +160,9 @@ async def test_full_is_exhaustive_and_every_tool_is_placed() -> None:
 
 
 def test_full_only_tools() -> None:
-    """The 35 full-only tools: both bulk tools, five workspace file/tag mutators, 20 admin tools, 8 drift (#120) tools."""
+    """The 39 full-only tools: both bulk tools, five workspace file/tag mutators, 20 admin tools, 8 drift (#120) tools, 4 Beta search/describe/query tools."""
     assert FULL_ONLY_TOOLS == EXPECTED_FULL_ONLY
-    assert len(FULL_ONLY_TOOLS) == 35
+    assert len(FULL_ONLY_TOOLS) == 39
     assert BULK_DESTRUCTIVE_TOOLS <= FULL_ONLY_TOOLS
     assert server.FULL_ONLY_TOOLS is FULL_ONLY_TOOLS
 
@@ -197,7 +197,7 @@ async def test_every_tool_has_explicit_read_only_hint() -> None:
     assert missing == []
     reads = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is True}
     writes = {t.name for t in tools if t.annotations and t.annotations.read_only_hint is False}
-    assert len(reads) == 151
+    assert len(reads) == 155
     assert len(writes) == 193
 
 
