@@ -478,6 +478,10 @@ FULL_ONLY_TOOLS: frozenset[str] = frozenset(
         "datasets_delete_data_model_ai_context",
         "elements_swap_template_connections",
         "elements_swap_template_source_elements",
+        "elements_search_documents",
+        "elements_describe_document",
+        "elements_describe_element",
+        "elements_query",
     }
 )
 

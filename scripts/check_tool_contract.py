@@ -24,8 +24,8 @@ REPO = Path(__file__).resolve().parent.parent
 # Expected (total tools, tools annotated readOnlyHint=True) per profile. ``full`` is exhaustive:
 # the two bulk tools are listed and refused at call time unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
 EXPECTED_PROFILE_COUNTS: dict[str, tuple[int, int]] = {
-    "full": (344, 151),
-    "readonly": (151, 151),
+    "full": (348, 155),
+    "readonly": (155, 155),
     # Job (allowlist) profiles
     "analyst": (60, 39),
     "author": (59, 39),
@@ -40,7 +40,7 @@ JOB_PROFILES = ("analyst", "author", "modeler", "embed", "access_admin", "platfo
 EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
     "workbooks": 88,
     "datasets": 58,
-    "elements": 30,
+    "elements": 34,
     "workspace": 27,
     "admin": 141,
 }
@@ -48,7 +48,7 @@ EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
 # Expected annotation split on ``full``.
 EXPECTED_DEFAULT = EXPECTED_PROFILE_COUNTS["full"][0]
 EXPECTED_READONLY = EXPECTED_PROFILE_COUNTS["readonly"][0]
-EXPECTED_READ_ONLY = 151
+EXPECTED_READ_ONLY = 155
 EXPECTED_DESTRUCTIVE = 59
 EXPECTED_IDEMPOTENT = 16
 
@@ -89,6 +89,10 @@ EXPECTED_FULL_ONLY = {
     "datasets_delete_data_model_ai_context",
     "elements_swap_template_connections",
     "elements_swap_template_source_elements",
+    "elements_search_documents",
+    "elements_describe_document",
+    "elements_describe_element",
+    "elements_query",
 }
 
 PROBE = """
