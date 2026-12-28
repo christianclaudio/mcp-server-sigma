@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx
@@ -47,15 +47,25 @@ class Mock:
 
 
 @pytest.fixture
-def mock() -> Iterator[Mock]:
+async def mock() -> AsyncIterator[Mock]:
     m = Mock()
-    c = SigmaClient("cid", "csecret", "https://api.sigmacomputing.com", max_retries=0, base_delay=0.0)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(m))
+    c = SigmaClient(
+        "cid",
+        "csecret",
+        "https://api.sigmacomputing.com",
+        max_retries=0,
+        base_delay=0.0,
+        http_client=http,
+    )
     c._token = "tok"
     c._token_expiry = time.time() + 3600
-    c._http = httpx.AsyncClient(transport=httpx.MockTransport(m))
     server._client = c
-    yield m
-    server._client = None
+    try:
+        yield m
+    finally:
+        server._client = None
+        await http.aclose()
 
 
 @pytest.fixture
@@ -107,6 +117,9 @@ async def test_descriptions_carry_the_beta_and_admin_warnings() -> None:
     assert "replaces the current edits" in revert
     assert "changes saved since migration" in revert
     assert "confirm=True" in revert
+    assert "Sigma's JSON response" in (tools["workbooks_update_workbook_bookmark_dataset_sources"].description or "")
+    assert "Sigma's JSON response" in revert
+    assert "confirmation_required" in revert
 
 
 # ─── Client methods ───────────────────────────────────────────────────────

@@ -1309,6 +1309,7 @@ async def sigma_update_workbook_bookmark_dataset_sources(workbook_id: str, bookm
     workbook's dataset references, before calling this. If any dataset still requires migration,
     Sigma fails the request and the saved view keeps its existing edits. Retrieve bookmark IDs with
     workbooks_list_workbook_bookmarks. Spec operation: updateWorkbookSavedViewDatasetSources.
+    Returns Sigma's JSON response.
     """
     _require_ids(workbook_id=workbook_id, bookmark_id=bookmark_id)
     return json.dumps(
@@ -1334,6 +1335,7 @@ async def sigma_revert_workbook_bookmark_dataset_sources(
     including changes saved since migration. The restored edits are replayed on the current published
     workbook. Requires confirm=True. Retrieve bookmark IDs with workbooks_list_workbook_bookmarks.
     Spec operation: revertWorkbookSavedViewDatasetSources.
+    Returns Sigma's JSON response. Without confirm=True, returns confirmation_required and makes no request.
     """
     if not confirm:
         return _confirm_required("This destructive operation")
