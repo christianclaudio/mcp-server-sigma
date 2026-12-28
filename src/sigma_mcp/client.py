@@ -1424,6 +1424,30 @@ class SigmaClient:
             f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/{_path_id('bookmark_id', bookmark_id)}"
         )
 
+    async def update_workbook_bookmark_dataset_sources(self, workbook_id: str, bookmark_id: str) -> JSONValue:
+        """POST /v2/workbooks/{workbookId}/bookmarks/{bookmarkId}/updateDatasetSources (Beta).
+
+        Empty JSON body. Updates migrated dataset references in a saved view to the data model
+        tables created after migration.
+        """
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/"
+            f"{_path_id('bookmark_id', bookmark_id)}/updateDatasetSources",
+            {},
+        )
+
+    async def revert_workbook_bookmark_dataset_sources(self, workbook_id: str, bookmark_id: str) -> JSONValue:
+        """POST /v2/workbooks/{workbookId}/bookmarks/{bookmarkId}/revertDatasetSources (Beta).
+
+        Empty JSON body. Restores saved-view edits from before the dataset migration, replacing
+        current edits including changes saved since migration.
+        """
+        return await self.post(
+            f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/bookmarks/"
+            f"{_path_id('bookmark_id', bookmark_id)}/revertDatasetSources",
+            {},
+        )
+
     # ─── Workbook Tags ─────────────────────────────────────────────────────
     async def get_workbook_tags(self, workbook_id: str) -> JSONValue:
         return await self.paged_list(f"/v2/workbooks/{_path_id('workbook_id', workbook_id)}/tags")

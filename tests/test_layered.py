@@ -45,7 +45,7 @@ def _clean_gate_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 async def test_full_mounts_every_domain() -> None:
     """full mounts all five domain sub-servers under their namespace prefix."""
     tools = await create_server(profile="full").list_tools()
-    assert len(tools) == 348
+    assert len(tools) == 350
     assert {t.name.split("_", 1)[0] for t in tools} == {domain for domain, _ in DOMAIN_SERVERS}
     assert {"admin_bulk_deactivate_members", "admin_bulk_remove_team_members"} <= {t.name for t in tools}
     assert not [t.name for t in tools if t.name.startswith("sigma_")]
@@ -60,8 +60,8 @@ async def test_create_server_does_not_mutate_domain_sub_servers() -> None:
     create_server(profile="full", enable_tool_search=True)
     after = {domain: len(await sub.list_tools()) for domain, sub in DOMAIN_SERVERS}
     assert after == before
-    assert sum(after.values()) == 348
-    assert len(await create_server(profile="full").list_tools()) == 348
+    assert sum(after.values()) == 350
+    assert len(await create_server(profile="full").list_tools()) == 350
 
 
 @pytest.mark.asyncio
