@@ -8,7 +8,7 @@
 [![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/christianclaudio/mcp-server-sigma?utm_source=oss&utm_medium=github&utm_campaign=christianclaudio%2Fmcp-server-sigma&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)](https://coderabbit.ai)
 
 > **Supercharge your AI Agents with native Sigma Computing superpowers!** ⚡  
-> An enterprise-grade Model Context Protocol (MCP) server with **348 tools covering connections**, workbooks, data models, members, teams, deployments, webhooks, multi-tenant operations, and composite workflow recipes straight to your favorite AI assistant.
+> An enterprise-grade Model Context Protocol (MCP) server with **350 tools covering connections**, workbooks, data models, members, teams, deployments, webhooks, multi-tenant operations, and composite workflow recipes straight to your favorite AI assistant.
 
 ---
 
@@ -308,7 +308,7 @@ Pick a profile with `--profile` or `SIGMA_MCP_PROFILE` (default `full`). Every p
 
 | Profile | Job it serves | Tools | With `SIGMA_MCP_READONLY=1` |
 | :--- | :--- | ---: | ---: |
-| `full` | Complete catalog, nothing omitted. Bulk tools are listed and refused at call time unless `SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1`. Tool Search and Code Mode attach only here. | **348** | 155 |
+| `full` | Complete catalog, nothing omitted. Bulk tools are listed and refused at call time unless `SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1`. Tool Search and Code Mode attach only here. | **350** | 155 |
 | `readonly` | Auditor / safe exploration: every tool annotated `readOnlyHint=true` across all mounts. | **155** | 155 |
 | `analyst` | Business user finds, reads, exports and schedules workbooks and reports, bookmarks views, and asks workbook agents. | **60** | 39 |
 | `author` | Workbook author builds, versions and verifies workbooks, reports and templates, and inspects elements while editing. | **59** | 39 |
@@ -317,13 +317,13 @@ Pick a profile with `--profile` or `SIGMA_MCP_PROFILE` (default `full`). Every p
 | `access_admin` | Org admin onboards and offboards members, manages teams, grants and user attributes, workspace/workbook/connection access, and org security settings. | **73** | 28 |
 | `platform_admin` | Org admin configures the platform: SAML certificates, JSON Web Keys, storage and audit-log integrations, SMTP and email branding, org AI provider and budgets, allowed IPs, org settings, plugins and custom functions. | **41** | 15 |
 
-Both count columns are checked in CI by `scripts/check_tool_contract.py`, which builds each profile with and without `SIGMA_MCP_READONLY=1`, counts the tools it lists, and compares them with this table. `tests/test_client_surface.py::test_every_tool_lists_with_name_and_input_schema` sends `tools/list` through an in-memory client on every profile and checks each listed tool's name and schemas, and `tests/test_layered.py` asserts the `full` (348), `author` (59) and `readonly` (155) counts. Nothing measures the token size of a `tools/list` response.
+Both count columns are checked in CI by `scripts/check_tool_contract.py`, which builds each profile with and without `SIGMA_MCP_READONLY=1`, counts the tools it lists, and compares them with this table. `tests/test_client_surface.py::test_every_tool_lists_with_name_and_input_schema` sends `tools/list` through an in-memory client on every profile and checks each listed tool's name and schemas, and `tests/test_layered.py` asserts the `full` (350), `author` (59) and `readonly` (155) counts. Nothing measures the token size of a `tools/list` response.
 
-Thirty-nine tools are in no job profile: `workspace_delete_file`, `workspace_update_file`, `workspace_create_tag`, `workspace_delete_tag`, `admin_list_translations`, `admin_bulk_deactivate_members`, `admin_bulk_remove_team_members`, `admin_api_capabilities`, `admin_list_recent_webhooks`, `workspace_update_tag`, `admin_list_api_credentials`, `admin_get_api_credential`, `admin_create_api_credential`, `admin_update_api_credential`, `admin_delete_api_credential`, `admin_get_translation`, `admin_get_translation_variant`, `admin_create_translation`, `admin_update_translation`, `admin_update_translation_variant`, `admin_delete_translation`, `admin_delete_translation_variant`, `admin_list_client_credentials`, `admin_create_client_credential`, `admin_delete_client_credential`, `admin_get_webhook_schema`, `admin_send_webhook`, `datasets_list_datasets`, `datasets_get_dataset`, `datasets_update_dataset_references`, `datasets_get_data_model_ai_context`, `datasets_update_data_model_ai_context`, `datasets_delete_data_model_ai_context`, `elements_swap_template_connections`, `elements_swap_template_source_elements`, `elements_search_documents`, `elements_describe_document`, `elements_describe_element`, and `elements_query`. Tools in this set that are not annotated `readOnlyHint=true` are reachable only in `full`. The 16 read-only tools in this set — including `datasets_list_datasets`, `datasets_get_dataset`, `datasets_get_data_model_ai_context`, the four Beta `elements_*` tools, and nine read-only `admin_*` tools — are also listed under `--profile readonly`.
+Forty-one tools are in no job profile: `workspace_delete_file`, `workspace_update_file`, `workspace_create_tag`, `workspace_delete_tag`, `admin_list_translations`, `admin_bulk_deactivate_members`, `admin_bulk_remove_team_members`, `admin_api_capabilities`, `admin_list_recent_webhooks`, `workspace_update_tag`, `admin_list_api_credentials`, `admin_get_api_credential`, `admin_create_api_credential`, `admin_update_api_credential`, `admin_delete_api_credential`, `admin_get_translation`, `admin_get_translation_variant`, `admin_create_translation`, `admin_update_translation`, `admin_update_translation_variant`, `admin_delete_translation`, `admin_delete_translation_variant`, `admin_list_client_credentials`, `admin_create_client_credential`, `admin_delete_client_credential`, `admin_get_webhook_schema`, `admin_send_webhook`, `datasets_list_datasets`, `datasets_get_dataset`, `datasets_update_dataset_references`, `datasets_get_data_model_ai_context`, `datasets_update_data_model_ai_context`, `datasets_delete_data_model_ai_context`, `elements_swap_template_connections`, `elements_swap_template_source_elements`, `elements_search_documents`, `elements_describe_document`, `elements_describe_element`, `elements_query`, `workbooks_update_workbook_bookmark_dataset_sources`, and `workbooks_revert_workbook_bookmark_dataset_sources`. Tools in this set that are not annotated `readOnlyHint=true` are reachable only in `full`. The 16 read-only tools in this set — including `datasets_list_datasets`, `datasets_get_dataset`, `datasets_get_data_model_ai_context`, the four Beta `elements_*` tools, and nine read-only `admin_*` tools — are also listed under `--profile readonly`.
 
 ### Read-only behavior
 
-* The MCP `readOnlyHint` annotation is the only thing that decides whether a tool is read-only. Every tool declares it explicitly: `true` on the 155 reads and `false` on the 193 writes. A tool with no annotation or no `readOnlyHint` counts as a write.
+* The MCP `readOnlyHint` annotation is the only thing that decides whether a tool is read-only. Every tool declares it explicitly: `true` on the 155 reads and `false` on the 195 writes. A tool with no annotation or no `readOnlyHint` counts as a write.
 * `--profile readonly` or `SIGMA_MCP_READONLY=1` (on any profile) lists only the read-only tools, and `ReadOnlyGateMiddleware` refuses any call to a real tool that is not read-only, including a write the filter hid. A refusal comes back as a tool result with `isError: true`.
 * A name that is not a tool on the server gets FastMCP's normal `Unknown tool` error, directly or through `call_tool`, so a typo is never reported as a blocked tool.
 * With Tool Search on, the gate checks the tool that `call_tool` wraps. Reads through `call_tool` work and writes are refused. Without Tool Search, `call_tool` is not a tool on the server, so a call to it gets `Unknown tool: 'call_tool'`.
@@ -346,16 +346,16 @@ Thirty-nine tools are in no job profile: `workspace_delete_file`, `workspace_upd
 
 ## 📊 Feature & Tool Summary
 
-The `full` profile lists **348 tools**. Every tool name starts with the domain it is mounted under:
+The `full` profile lists **350 tools**. Every tool name starts with the domain it is mounted under:
 
 | Domain | Tools | Covers |
 |--------|------:|--------|
-| `workbooks` | 88 | Workbooks, reports and templates: contents/spec, pages, versions, bookmarks (including tagged workbooks), schedules, exports and one-off sends, tags, badges, grants, embeds, cross-org sharing, report pages/elements/columns/controls and element lineage, workbook agents, template deployment |
+| `workbooks` | 90 | Workbooks, reports and templates: contents/spec, pages, versions, bookmarks (including tagged workbooks and Beta saved-view dataset-source update/revert), schedules, exports and one-off sends, tags, badges, grants, embeds, cross-org sharing, report pages/elements/columns/controls and element lineage, workbook agents, template deployment |
 | `datasets` | 58 | Connections and data models: connection create/replace/delete, warehouse connections, connection paths and path grants, connection grants, tests and schema syncs, dbt artifacts, cross-tenant connection sync, data model specs, columns, column security, lineage, sources, tags, badges, Git repository tagging, materializations and source swaps, AI context (private beta), dataset migration (deprecated dataset reads and reference updates) |
 | `elements` | 34 | Workbook elements, columns, controls, queries, sources and lineage; template connection and source-element swaps; materializations and materialization schedules; source-swap policies; Sigma docs search and formula reference; Beta document search, describe, and SQL query |
 | `workspace` | 27 | Workspaces and their grants, files and folders, member files, recents and favorites, shortcuts, tags |
 | `admin` | 141 | Members, teams, user attributes, tenants, deployments, grants, org settings, SMTP, storage and audit-log integrations, AI config and budgets, IP allowlists, API connectors, client credentials and API credentials, plugins, custom functions, JWK and SAML certificates, translations, tenant deployment capabilities, member schedules and OAuth token revocation, webhooks |
-| **Total** | **348** | |
+| **Total** | **350** | |
 
 `scripts/check_tool_contract.py` fails CI if these counts drift from the live registry. The 2 bulk-destructive tools (`admin_bulk_deactivate_members`, `admin_bulk_remove_team_members`) are in the `admin` count and are refused at call time unless `SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1`.
 
@@ -389,9 +389,9 @@ Every tool includes structured MCP hints to assist AI clients with user permissi
 | Annotation | Count | Meaning |
 |------------|-------|---------|
 | `readOnlyHint=true` | 155 | Indicates intended non-mutation; clients may still require explicit user approval |
-| `destructiveHint=true` | 59 | Deletes, deactivates, or revokes; clients should prompt |
+| `destructiveHint=true` | 60 | Deletes, deactivates, or revokes; clients should prompt |
 | `idempotentHint=true` | 16 | Safe to retry; same input = same outcome |
-| `openWorldHint=true` | 348 | All tools hit an external API |
+| `openWorldHint=true` | 350 | All tools hit an external API |
 
 ---
 

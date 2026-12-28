@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parent.parent
 # Expected (total tools, tools annotated readOnlyHint=True) per profile. ``full`` is exhaustive:
 # the two bulk tools are listed and refused at call time unless SIGMA_MCP_ALLOW_BULK_DESTRUCTIVE=1.
 EXPECTED_PROFILE_COUNTS: dict[str, tuple[int, int]] = {
-    "full": (348, 155),
+    "full": (350, 155),
     "readonly": (155, 155),
     # Job (allowlist) profiles
     "analyst": (60, 39),
@@ -38,7 +38,7 @@ JOB_PROFILES = ("analyst", "author", "modeler", "embed", "access_admin", "platfo
 
 # Expected tools per domain mount on ``full`` (README "Feature & Tool Summary" table).
 EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
-    "workbooks": 88,
+    "workbooks": 90,
     "datasets": 58,
     "elements": 34,
     "workspace": 27,
@@ -49,7 +49,7 @@ EXPECTED_DOMAIN_COUNTS: dict[str, int] = {
 EXPECTED_DEFAULT = EXPECTED_PROFILE_COUNTS["full"][0]
 EXPECTED_READONLY = EXPECTED_PROFILE_COUNTS["readonly"][0]
 EXPECTED_READ_ONLY = 155
-EXPECTED_DESTRUCTIVE = 59
+EXPECTED_DESTRUCTIVE = 60
 EXPECTED_IDEMPOTENT = 16
 
 BULK_TOOLS = ("admin_bulk_deactivate_members", "admin_bulk_remove_team_members")
@@ -93,6 +93,8 @@ EXPECTED_FULL_ONLY = {
     "elements_describe_document",
     "elements_describe_element",
     "elements_query",
+    "workbooks_update_workbook_bookmark_dataset_sources",
+    "workbooks_revert_workbook_bookmark_dataset_sources",
 }
 
 PROBE = """

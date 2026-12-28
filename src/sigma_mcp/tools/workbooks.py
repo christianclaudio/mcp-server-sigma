@@ -1296,6 +1296,59 @@ delete_workbook_bookmark = sigma_delete_workbook_bookmark
 
 
 @workbooks_server.tool(
+    name="update_workbook_bookmark_dataset_sources",
+    annotations=ANNOTATION_WRITE_SAFE,
+    tags={"workbooks", "mutation"},
+)
+@sigma_tool
+async def sigma_update_workbook_bookmark_dataset_sources(workbook_id: str, bookmark_id: str) -> str:
+    """Beta: Sigma marks this a beta feature. Admin: needs API credentials owned by an Admin account type user.
+
+    Update references to a migrated dataset in a saved view so they use the new data model tables
+    created after migration. Migrate each dataset used by the saved view, and update the published
+    workbook's dataset references, before calling this. If any dataset still requires migration,
+    Sigma fails the request and the saved view keeps its existing edits. Retrieve bookmark IDs with
+    workbooks_list_workbook_bookmarks. Spec operation: updateWorkbookSavedViewDatasetSources.
+    Returns Sigma's JSON response.
+    """
+    _require_ids(workbook_id=workbook_id, bookmark_id=bookmark_id)
+    return json.dumps(
+        await (await get_client()).update_workbook_bookmark_dataset_sources(workbook_id, bookmark_id), indent=2
+    )
+
+
+update_workbook_bookmark_dataset_sources = sigma_update_workbook_bookmark_dataset_sources
+
+
+@workbooks_server.tool(
+    name="revert_workbook_bookmark_dataset_sources",
+    annotations=ANNOTATION_DESTRUCTIVE,
+    tags={"workbooks", "destructive"},
+)
+@sigma_tool
+async def sigma_revert_workbook_bookmark_dataset_sources(
+    workbook_id: str, bookmark_id: str, confirm: bool = False
+) -> str:
+    """Beta: Sigma marks this a beta feature. Admin: needs API credentials owned by an Admin account type user.
+
+    Restore the saved view edits from before its dataset migration. This replaces the current edits,
+    including changes saved since migration. The restored edits are replayed on the current published
+    workbook. Requires confirm=True. Retrieve bookmark IDs with workbooks_list_workbook_bookmarks.
+    Spec operation: revertWorkbookSavedViewDatasetSources.
+    Returns Sigma's JSON response. Without confirm=True, returns confirmation_required and makes no request.
+    """
+    if not confirm:
+        return _confirm_required("This destructive operation")
+    _require_ids(workbook_id=workbook_id, bookmark_id=bookmark_id)
+    return json.dumps(
+        await (await get_client()).revert_workbook_bookmark_dataset_sources(workbook_id, bookmark_id), indent=2
+    )
+
+
+revert_workbook_bookmark_dataset_sources = sigma_revert_workbook_bookmark_dataset_sources
+
+
+@workbooks_server.tool(
     name="duplicate_tagged_workbook", annotations=ANNOTATION_WRITE_SAFE, tags={"workbooks", "mutation"}
 )
 @sigma_tool

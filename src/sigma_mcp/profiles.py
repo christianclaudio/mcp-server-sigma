@@ -482,6 +482,8 @@ FULL_ONLY_TOOLS: frozenset[str] = frozenset(
         "elements_describe_document",
         "elements_describe_element",
         "elements_query",
+        "workbooks_update_workbook_bookmark_dataset_sources",
+        "workbooks_revert_workbook_bookmark_dataset_sources",
     }
 )
 
