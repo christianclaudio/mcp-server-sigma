@@ -1651,9 +1651,16 @@ create_api_credential = sigma_create_api_credential
 async def sigma_update_api_credential(credential_id: str, body: dict[str, Any]) -> str:
     """Update an API credential.
 
-    body may set name, description, allowlist and credential.
+    Every update, including a rename, must include the full ``credential`` and a non-empty
+    ``allowlist``. The provided authentication details and allowlist replace the stored values.
+    ``allowlist`` is hostname glob patterns; a wildcard must replace the subdomain of a specific
+    domain, and ``*`` and ``*.com`` are rejected. Optional ``expectedCredentialRevision`` (string
+    or null) is the ``credentialRevision`` last retrieved for this credential; if the credential
+    has been updated since, the update fails. Omitted ``name`` and ``description`` are left
+    unchanged. The credential holds a secret: pass it only from the user's own input.
     """
     _require_ids(credential_id=credential_id)
+    _require_body_fields(body, "allowlist", "credential")
     client = await get_client()
     result = await _call_masking_secrets(
         client.update_api_credential(credential_id, body), API_CREDENTIAL_SECRET_FIELDS, body.get("credential")
