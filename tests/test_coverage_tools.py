@@ -624,10 +624,21 @@ CASES: list[tuple[str, str, dict[str, Any], str, str, Any, bool]] = [
     (
         "admin",
         "update_api_credential",
-        {"credential_id": "credential-1", "body": {"name": "New name"}},
+        {
+            "credential_id": "credential-1",
+            "body": {
+                "name": "New name",
+                "allowlist": ["api.example.com"],
+                "credential": {"authMethod": "bearer", "bearer": {"token": "tok"}},
+            },
+        },
         "PATCH",
         "/v2/api-credentials/credential-1",
-        {"name": "New name"},
+        {
+            "name": "New name",
+            "allowlist": ["api.example.com"],
+            "credential": {"authMethod": "bearer", "bearer": {"token": "tok"}},
+        },
         False,
     ),
     (
@@ -800,6 +811,7 @@ REQUIRED_BODY_CASES: list[tuple[str, str]] = [
     ("admin", "batch_remove_tenant_capabilities"),
     ("admin", "create_api_connector"),
     ("admin", "create_api_credential"),
+    ("admin", "update_api_credential"),
     ("admin", "update_translation"),
     ("admin", "update_translation_variant"),
 ]
